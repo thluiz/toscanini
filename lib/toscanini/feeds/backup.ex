@@ -24,7 +24,10 @@ defmodule Toscanini.Feeds.Backup do
   alias Toscanini.{Repo, Feeds, FeedSubscription}
 
   @default_path "SUBSCRIPTIONS.md"
-  @columns 8
+  # 9 colunas desde a v0.2.62 (`lives` no fim). O arquivo de 8 colunas, de antes disso,
+  # ainda é aceito na leitura: `lives` = não, que era o comportamento daquela época.
+  @columns 9
+  @legacy_columns 8
 
   @doc """
   Caminho do arquivo (relativo ao WorkingDirectory do serviço, que é a raiz do
@@ -81,14 +84,16 @@ defmodule Toscanini.Feeds.Backup do
 
     Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_subscriptions` (opções `--file` e `--dry-run`).
 
-    | Título | source | feed_ref | active | auto_annotate | check_days | hot (min) | idle (min) |
-    |---|---|---|---|---|---|---|---|
+    `lives` (só YouTube): sim = lê também as lives do canal e processa a gravação depois que acabam.
+
+    | Título | source | feed_ref | active | auto_annotate | check_days | hot (min) | idle (min) | lives |
+    |---|---|---|---|---|---|---|---|---|
     """
 
     rows =
       Enum.map(subs, fn s ->
         "| #{esc(s.title)} | #{s.source} | `#{s.feed_ref}` | #{yn(s.active)} | #{yn(s.auto_annotate)} | " <>
-          "#{days(s)} | #{s.hot_interval_min} | #{s.idle_interval_min} |\n"
+          "#{days(s)} | #{s.hot_interval_min} | #{s.idle_interval_min} | #{yn(s.include_lives)} |\n"
       end)
 
     header <> Enum.join(rows)
@@ -144,14 +149,15 @@ defmodule Toscanini.Feeds.Backup do
       |> String.split(~r/(?<!\\)\|/)
       |> Enum.map(&(&1 |> String.trim() |> String.replace("\\|", "|")))
 
-    with true <- length(cells) == @columns || {:error, {:expected_columns, @columns, length(cells)}},
-         [title, source, feed_ref, active, auto, days, hot, idle] = cells,
+    with true <- length(cells) in [@legacy_columns, @columns] || {:error, {:expected_columns, @columns, length(cells)}},
+         [title, source, feed_ref, active, auto, days, hot, idle | rest] = cells,
          feed_ref = String.trim(feed_ref, "`"),
          true <- feed_ref != "" || {:error, :empty_feed_ref},
          {:ok, active} <- yn_parse(active),
          {:ok, auto} <- yn_parse(auto),
          {:ok, hot} <- int_parse(hot),
-         {:ok, idle} <- int_parse(idle) do
+         {:ok, idle} <- int_parse(idle),
+         {:ok, lives} <- lives_parse(rest) do
       {:ok,
        %{
          title: if(title == "", do: nil, else: title),
@@ -159,6 +165,9 @@ defmodule Toscanini.Feeds.Backup do
          feed_ref: feed_ref,
          active: active,
          auto_annotate: auto,
+         # explícito também no arquivo antigo (false): sem isso o subscribe/2 criaria
+         # as de YouTube com lives ligadas
+         include_lives: lives,
          # lista explícita (mesmo []): impede a inferência de janela no subscribe
          check_days: days_parse(days),
          hot_interval_min: hot,
@@ -172,6 +181,9 @@ defmodule Toscanini.Feeds.Backup do
   defp yn_parse("sim"), do: {:ok, true}
   defp yn_parse("não"), do: {:ok, false}
   defp yn_parse(other), do: {:error, {:bad_boolean, other}}
+
+  defp lives_parse([]), do: {:ok, false}
+  defp lives_parse([cell]), do: yn_parse(cell)
 
   defp int_parse(str) do
     case Integer.parse(str) do

@@ -70,6 +70,100 @@ defmodule Toscanini.Collectors.YoutubeFeedTest do
     end
   end
 
+  describe "fetch_channel_episodes/2 com include_lives" do
+    @live_fixture Path.expand("../../support/fixtures/youtube_live_feed.xml", __DIR__)
+
+    # fetch por URL: UULF → vídeos longos; UULV → lives. `overrides` troca a resposta de uma delas.
+    defp fetch_by_playlist(overrides \\ %{}) do
+      parent = self()
+
+      fn url, headers ->
+        send(parent, {:get, url, headers})
+        kind = if url =~ "playlist_id=UULV", do: :live, else: :long
+
+        case Map.get(overrides, kind) do
+          nil ->
+            body = if kind == :live, do: File.read!(@live_fixture), else: xml()
+            {:ok, %{status: 200, body: body, headers: %{}}}
+
+          {:status, s} ->
+            {:ok, %{status: s, body: "", headers: %{}}}
+
+          :error ->
+            {:error, :timeout}
+        end
+      end
+    end
+
+    test "lê UULF e UULV, junta por videoId e marca só o que veio só das lives" do
+      assert {:ok, %{episodes: eps, podcast_info: %{title: "NORMOSE"}, etag: nil, last_modified: nil}} =
+               YoutubeFeed.fetch_channel_episodes(@channel, fetch: fetch_by_playlist(), include_lives: true)
+
+      assert_received {:get, "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFqBY-VQ2BxHOWnVpuC7swrw", _}
+      assert_received {:get, "https://www.youtube.com/feeds/videos.xml?playlist_id=UULVqBY-VQ2BxHOWnVpuC7swrw", _}
+
+      # vid_new_001 está nas duas: fica uma vez, sem a marca
+      assert Enum.sort(Enum.map(eps, & &1["uuid"])) ==
+               ["vid_live_000", "vid_live_003", "vid_new_001", "vid_new_002", "vid_old_000"]
+
+      assert Enum.filter(eps, & &1["live"]) |> Enum.map(& &1["uuid"]) |> Enum.sort() == ["vid_live_000", "vid_live_003"]
+      refute Enum.find(eps, &(&1["uuid"] == "vid_new_001"))["live"]
+    end
+
+    test "não manda GET condicional (etag/last_modified são ignorados)" do
+      assert {:ok, _} =
+               YoutubeFeed.fetch_channel_episodes(@channel,
+                 fetch: fetch_by_playlist(), include_lives: true, etag: "\"abc\"", last_modified: "x")
+
+      assert_received {:get, _, headers}
+      refute List.keyfind(headers, "if-none-match", 0)
+      refute List.keyfind(headers, "if-modified-since", 0)
+    end
+
+    test "canal sem vídeos longos (UULF 404): segue só com as lives, nome do canal vem delas" do
+      assert {:ok, %{episodes: eps, podcast_info: %{title: "NORMOSE"}}} =
+               YoutubeFeed.fetch_channel_episodes(@channel,
+                 fetch: fetch_by_playlist(%{long: {:status, 404}}), include_lives: true)
+
+      assert Enum.all?(eps, & &1["live"])
+      assert length(eps) == 3
+    end
+
+    test "canal sem lives (UULV 404): segue só com os vídeos longos, sem marca de live" do
+      assert {:ok, %{episodes: eps}} =
+               YoutubeFeed.fetch_channel_episodes(@channel,
+                 fetch: fetch_by_playlist(%{live: {:status, 404}}), include_lives: true)
+
+      assert length(eps) == 3
+      refute Enum.any?(eps, & &1["live"])
+    end
+
+    test "as duas em 404 → erro" do
+      fetch = fetch_by_playlist(%{long: {:status, 404}, live: {:status, 404}})
+
+      assert {:error, "youtube feed HTTP 404"} =
+               YoutubeFeed.fetch_channel_episodes(@channel, fetch: fetch, include_lives: true)
+    end
+
+    test "falha que não é 404 em uma das duas derruba o conjunto (nunca segue só com metade)" do
+      for {kind, fail, expected} <- [
+            {:live, {:status, 503}, "youtube feed HTTP 503"},
+            {:long, {:status, 500}, "youtube feed HTTP 500"},
+            {:live, :error, ":timeout"}
+          ] do
+        assert {:error, ^expected} =
+                 YoutubeFeed.fetch_channel_episodes(@channel,
+                   fetch: fetch_by_playlist(%{kind => fail}), include_lives: true)
+      end
+    end
+
+    test "sem include_lives só a UULF é lida" do
+      assert {:ok, %{episodes: [_, _, _]}} = YoutubeFeed.fetch_channel_episodes(@channel, fetch: fetch_by_playlist())
+      assert_received {:get, "https://www.youtube.com/feeds/videos.xml?playlist_id=UULF" <> _, _}
+      refute_received {:get, _, _}
+    end
+  end
+
   describe "resolve_channel_id/2" do
     test "/channel/UC… e UC… puro saem direto, sem yt-dlp" do
       runner = fn _ -> raise "não devia chamar o yt-dlp" end
@@ -137,6 +231,33 @@ defmodule Toscanini.Collectors.YoutubeFeedTest do
         end)
 
       assert log =~ "live_status"
+    end
+  end
+
+  describe "live_state/2" do
+    test "devolve o release_timestamp (epoch) quando upcoming/ao vivo; ignora NA e ruído do yt-dlp" do
+      assert {:upcoming, 1_795_624_244} = YoutubeFeed.live_state("v1", status("is_upcoming\n1795624244\n"))
+      assert_received {:args, args}
+      assert Enum.chunk_every(args, 2, 1, :discard) |> Enum.member?(["--print", "release_timestamp"])
+
+      assert {:upcoming, 1_795_624_244} =
+               YoutubeFeed.live_state("v1", status("Deprecated Feature: Python version 3.10\nis_live\n1795624244\n"))
+
+      assert {:upcoming, nil} = YoutubeFeed.live_state("v1", status("is_upcoming\nNA\n"))
+      assert {:upcoming, nil} = YoutubeFeed.live_state("v1", status("is_upcoming\n"))
+    end
+
+    test "gravação encerrada → :ready (mesmo com release_timestamp)" do
+      assert :ready = YoutubeFeed.live_state("v1", status("was_live\n1795624244\n"))
+      assert :ready = YoutubeFeed.live_state("v1", status("not_live\nNA\n"))
+      assert :ready = YoutubeFeed.live_state("v1", status("post_live\n1795624244\n"))
+    end
+
+    test "fail-open: exit != 0 ou saída inesperada → :ready" do
+      capture_log(fn ->
+        assert :ready = YoutubeFeed.live_state("v1", status("ERROR", 1))
+        assert :ready = YoutubeFeed.live_state("v1", status("NA\nNA\n"))
+      end)
     end
   end
 

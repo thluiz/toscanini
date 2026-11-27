@@ -2,7 +2,10 @@ defmodule Toscanini.Collectors.YoutubeFeed do
   @moduledoc """
   Feed de um canal do YouTube para as assinaturas (`Toscanini.Feeds`). Lê o Atom
   da playlist de vídeos longos do canal (`UULF<id>`): fica de fora Shorts (só no
-  feed `channel_id=UC…`) e lives (playlist `UULV…`, feed próprio).
+  feed `channel_id=UC…`) e lives (playlist `UULV…`, feed próprio). Com
+  `include_lives: true` lê também a `UULV…` e junta as duas (ver
+  `fetch_channel_episodes/2`): lives em andamento ou agendadas são seguradas depois
+  por `live_state/2`, e só entra a gravação já encerrada.
 
   Devolve os episódios no mesmo formato de `Pocketcasts.fetch_podcast_episodes/2`
   (`"uuid"` = videoId, `"published"`, `"title"`), para o resto de `Feeds` (watermark,
@@ -31,11 +34,39 @@ defmodule Toscanini.Collectors.YoutubeFeed do
   @doc "URL do feed Atom de vídeos longos (`UULF…`) do canal `UC…`."
   def feed_url("UC" <> rest), do: "#{@feed_base}?playlist_id=UULF#{rest}"
 
+  @doc "URL do feed Atom de lives (`UULV…`, transmissões ao vivo e já encerradas) do canal `UC…`."
+  def live_feed_url("UC" <> rest), do: "#{@feed_base}?playlist_id=UULV#{rest}"
+
   @doc """
   Busca o feed do canal. Devolve `{:ok, %{episodes:, podcast_info:, etag:,
   last_modified:}}`, `{:not_modified, %{etag:, last_modified:}}` ou `{:error, reason}`.
+
+  Por padrão lê só a playlist de vídeos longos (`UULF…`). Com `include_lives: true`
+  lê também a de lives (`UULV…`) e junta as duas por `videoId`; as entradas que vêm
+  só da de lives levam `"live" => true`. Nesse modo:
+
+    * cada playlist que responde 404 conta como vazia (o YouTube devolve 404, não uma
+      lista vazia, para canal sem vídeos longos ou sem lives); só as duas em 404 viram
+      erro;
+    * qualquer outra falha de uma das duas (rede, 5xx, XML) falha o conjunto: seguir
+      só com uma deixaria o watermark passar por uma live ainda não vista;
+    * o GET condicional é desligado (o feed nunca devolve 304, e um 304 de uma só
+      das duas playlists não diria nada sobre a outra).
   """
   def fetch_channel_episodes(channel_id, opts \\ []) do
+    if Keyword.get(opts, :include_lives, false) do
+      fetch_with_lives(channel_id, opts)
+    else
+      case request(feed_url(channel_id), opts) do
+        {:error, {:http, s}} -> {:error, "youtube feed HTTP #{s}"}
+        other -> other
+      end
+    end
+  end
+
+  # Uma playlist: {:ok, %{episodes, podcast_info, etag, last_modified}} | {:not_modified, _}
+  # | {:error, {:http, status}} | {:error, motivo}.
+  defp request(url, opts) do
     headers =
       [{"user-agent", "Mozilla/5.0"}]
       |> maybe_header("if-none-match", Keyword.get(opts, :etag))
@@ -43,7 +74,7 @@ defmodule Toscanini.Collectors.YoutubeFeed do
 
     fetch = Keyword.get(opts, :fetch, &default_fetch/2)
 
-    case fetch.(feed_url(channel_id), headers) do
+    case fetch.(url, headers) do
       {:ok, %{status: 304} = resp} ->
         {:not_modified, cache_headers(resp)}
 
@@ -54,12 +85,57 @@ defmodule Toscanini.Collectors.YoutubeFeed do
         end
 
       {:ok, %{status: s}} ->
-        {:error, "youtube feed HTTP #{s}"}
+        {:error, {:http, s}}
 
       {:error, e} ->
         {:error, inspect(e)}
     end
   end
+
+  defp fetch_with_lives(channel_id, opts) do
+    opts = Keyword.drop(opts, [:etag, :last_modified])
+
+    with {:ok, long} <- request_or_empty(feed_url(channel_id), opts),
+         {:ok, lives} <- request_or_empty(live_feed_url(channel_id), opts) do
+      merge_lives(long, lives)
+    end
+  end
+
+  # 404 → :empty (a playlist não existe: canal sem vídeos longos / sem lives).
+  defp request_or_empty(url, opts) do
+    case request(url, opts) do
+      {:ok, parsed} -> {:ok, parsed}
+      {:error, {:http, 404}} -> {:ok, :empty}
+      {:error, {:http, s}} -> {:error, "youtube feed HTTP #{s}"}
+      {:not_modified, _} -> {:error, "youtube feed: 304 inesperado sem GET condicional"}
+      {:error, _} = e -> e
+    end
+  end
+
+  defp merge_lives(:empty, :empty), do: {:error, "youtube feed HTTP 404"}
+
+  defp merge_lives(long, lives) do
+    long_eps = episodes_of(long)
+    seen = MapSet.new(long_eps, & &1["uuid"])
+
+    live_eps =
+      lives
+      |> episodes_of()
+      |> Enum.reject(&MapSet.member?(seen, &1["uuid"]))
+      |> Enum.map(&Map.put(&1, "live", true))
+
+    info =
+      [long, lives]
+      |> Enum.find_value(fn
+        %{podcast_info: info} -> info
+        _ -> nil
+      end)
+
+    {:ok, %{episodes: long_eps ++ live_eps, podcast_info: info, etag: nil, last_modified: nil}}
+  end
+
+  defp episodes_of(%{episodes: eps}), do: eps
+  defp episodes_of(:empty), do: []
 
   defp default_fetch(url, headers) do
     Req.get(url, headers: headers, retry: false, decode_body: false)
@@ -239,9 +315,17 @@ defmodule Toscanini.Collectors.YoutubeFeed do
   `--ignore-no-formats-error` é obrigatório: sem ele, numa estreia o yt-dlp sai
   com exit 1 ("Premieres in …") antes de imprimir o `live_status`.
   """
-  def upcoming?(video_id, opts \\ []) do
+  def upcoming?(video_id, opts \\ []), do: match?({:upcoming, _}, live_state(video_id, opts))
+
+  @doc """
+  Como `upcoming?/2`, mas devolve também o `release_timestamp` (epoch, em segundos):
+  `:ready` | `{:upcoming, release_ts | nil}`. Para estreia/live agendada o timestamp é
+  o horário marcado; para live em andamento, o início. `nil` quando o yt-dlp não
+  informa (`NA`). Mesmo fail-open de `upcoming?/2` (→ `:ready`).
+  """
+  def live_state(video_id, opts \\ []) do
     args = ["--skip-download", "--no-warnings", "--ignore-no-formats-error",
-            "--print", "live_status", episode_url(video_id)]
+            "--print", "live_status", "--print", "release_timestamp", episode_url(video_id)]
 
     case run_ytdlp(args, opts) do
       {:ok, output, 0} ->
@@ -249,24 +333,30 @@ defmodule Toscanini.Collectors.YoutubeFeed do
 
         cond do
           Enum.any?(lines, &(&1 in ["is_upcoming", "is_live"])) ->
-            true
+            {:upcoming, release_ts(lines)}
 
           Enum.any?(lines, &(&1 in ["not_live", "was_live", "post_live"])) ->
-            false
+            :ready
 
           true ->
             Logger.warning("[YoutubeFeed] live_status inesperado p/ #{video_id}: #{String.slice(output, 0, 200)}")
-            false
+            :ready
         end
 
       {:ok, output, code} ->
         Logger.warning("[YoutubeFeed] live_status falhou p/ #{video_id} (exit #{code}): #{String.slice(output, 0, 200)}")
-        false
+        :ready
 
       {:error, reason} ->
         Logger.warning("[YoutubeFeed] live_status falhou p/ #{video_id}: #{inspect(reason)}")
-        false
+        :ready
     end
+  end
+
+  # Epoch em segundos (≥ 9 dígitos) entre os tokens da saída; ignora "NA", versões
+  # ("3.10") e o resto do ruído do yt-dlp.
+  defp release_ts(tokens) do
+    Enum.find_value(tokens, fn t -> if Regex.match?(~r/\A\d{9,}\z/, t), do: String.to_integer(t) end)
   end
 
   # Roda o yt-dlp (ou o runner injetado) com timeout. {:ok, output, exit} | {:error, reason}.

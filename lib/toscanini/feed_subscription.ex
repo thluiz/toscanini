@@ -13,6 +13,11 @@ defmodule Toscanini.FeedSubscription do
     # Quando true, o pipeline roda a etapa de anotação automática (suggest→annotate)
     # antes de publicar. Só os programas marcados anotam — ver [[AnnotateWorker]].
     field :auto_annotate,     :boolean, default: false
+    # Só source "youtube": quando true, o feed lê também a playlist de lives (UULV) além
+    # dos vídeos longos, e a gravação entra depois que a live acaba. Default false = o
+    # comportamento anterior (assinaturas antigas não mudam); `Feeds.subscribe/2` cria as
+    # novas de YouTube com true.
+    field :include_lives,     :boolean, default: false
     # JSON array serializado, ex.: ["thu","fri"]. nil/"[]" → sem janela quente (só a
     # rede de segurança, FeedsConfig.safety_hours_utc/0).
     field :check_days,        :string
@@ -26,7 +31,7 @@ defmodule Toscanini.FeedSubscription do
     timestamps()
   end
 
-  @castable ~w(source feed_ref title active auto_annotate check_days hot_interval_min
+  @castable ~w(source feed_ref title active auto_annotate include_lives check_days hot_interval_min
                idle_interval_min last_published_at last_episode_uuid
                last_checked_at etag last_modified)a
 

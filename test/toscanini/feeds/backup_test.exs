@@ -51,8 +51,29 @@ defmodule Toscanini.Feeds.BackupTest do
 
     test "linha com número errado de colunas aponta a linha" do
       md = Backup.render(subs()) <> "| só | três | colunas |\n"
-      assert {:error, {n, {:expected_columns, 8, 3}}} = Backup.parse(md)
+      assert {:error, {n, {:expected_columns, 9, 3}}} = Backup.parse(md)
       assert n > 8
+    end
+
+    test "lives: coluna nova faz ida e volta" do
+      md =
+        Backup.render([
+          sub(%{title: "Com", source: "youtube", feed_ref: "UCaaaaaaaaaaaaaaaaaaaaaa", include_lives: true}),
+          sub(%{title: "Sem", source: "youtube", feed_ref: "UCbbbbbbbbbbbbbbbbbbbbbb", include_lives: false})
+        ])
+
+      assert md =~ "| lives |"
+      assert {:ok, [%{include_lives: true}, %{include_lives: false}]} = Backup.parse(md)
+    end
+
+    test "arquivo antigo de 8 colunas (antes de lives) ainda é lido, com lives = false explícito" do
+      md = "| T | youtube | `UCaaaaaaaaaaaaaaaaaaaaaa` | sim | não | nenhum | 60 | 1440 |\n"
+      assert {:ok, [%{include_lives: false, source: "youtube"}]} = Backup.parse(md)
+    end
+
+    test "valor inválido na coluna lives é erro" do
+      md = "| T | youtube | `UCaaaaaaaaaaaaaaaaaaaaaa` | sim | não | nenhum | 60 | 1440 | talvez |\n"
+      assert {:error, {1, {:bad_boolean, "talvez"}}} = Backup.parse(md)
     end
 
     test "booleano inválido é erro, não default" do

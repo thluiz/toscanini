@@ -402,8 +402,10 @@ const TOOLS = [
       "recorded at subscribe time). Provide either a PocketCasts URL (short pca.st/CODE links are " +
       "resolved once and only the podcast UUID is stored) or the podcast UUID directly via feed_ref. " +
       "YouTube: pass a channel URL (@handle, /channel/UC..., /c/, /user/) or any video URL of the channel " +
-      "(source is inferred, the channel id UC... is stored); only long videos are followed (no Shorts, no lives), " +
-      "and a scheduled premiere holds the channel until it airs. " +
+      "(source is inferred, the channel id UC... is stored); Shorts are never followed. By default (include_lives " +
+      "omitted = true) the channel's live streams are followed too, and a live is only processed after it has " +
+      "ended (its recording); a live still on air or a scheduled premiere holds the channel until it ends/airs " +
+      "(abandoned after 72h overdue, e.g. a 24/7 stream). Channels that only stream (no regular uploads) work this way. " +
       "check_days sets the hot window (polling every hot_interval_min on those weekdays). Outside it, and " +
       "always when check_days is empty, only the safety net runs, at the UTC anchor hours in get_feeds_config " +
       "(default 03:00 and 15:00). Omitted = days inferred from the feed cadence at subscribe time " +
@@ -447,6 +449,12 @@ const TOOLS = [
             "When true, each new episode is auto-annotated (suggest-annotations → annotate) before " +
             "publishing, filling the episode's `annotations` field. Default false. Toggle later with update_feed.",
         },
+        include_lives: {
+          type: "boolean",
+          description:
+            "YouTube only. Also follow the channel's live streams (their recording is processed once the live " +
+            "has ended). Default true for new YouTube subscriptions; false = regular videos only. Toggle later with update_feed.",
+        },
       },
     },
   },
@@ -463,6 +471,13 @@ const TOOLS = [
         auto_annotate: {
           type: "boolean",
           description: "Enable/disable auto-annotation before publishing for this feed.",
+        },
+        include_lives: {
+          type: "boolean",
+          description:
+            "YouTube only. Follow (true) or ignore (false) the channel's live streams. Turning it on moves the " +
+            "watermark up to the newest live already published, so past lives are NOT backfilled: only lives " +
+            "that end after this call are processed.",
         },
         active: { type: "boolean", description: "Enable/disable checking this subscription." },
         title: { type: "string", description: "Display title." },
@@ -798,12 +813,14 @@ async function dispatch(
           if (args.hot_interval_min !== undefined) body.hot_interval_min = args.hot_interval_min;
           if (args.idle_interval_min !== undefined) body.idle_interval_min = args.idle_interval_min;
           if (args.auto_annotate !== undefined) body.auto_annotate = args.auto_annotate;
+          if (args.include_lives !== undefined) body.include_lives = args.include_lives;
           resultData = await toscaniniPost(base, "/subscriptions", body);
 
         } else if (toolName === "update_feed") {
           if (!args.id) return err(id, -32602, "Missing required arg: id");
           const body: Record<string, unknown> = {};
           if (args.auto_annotate !== undefined) body.auto_annotate = args.auto_annotate;
+          if (args.include_lives !== undefined) body.include_lives = args.include_lives;
           if (args.active !== undefined) body.active = args.active;
           if (args.title !== undefined) body.title = args.title;
           if (args.check_days !== undefined) body.check_days = args.check_days;

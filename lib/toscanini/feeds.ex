@@ -48,12 +48,42 @@ defmodule Toscanini.Feeds do
 
   # Update vindo do HTTP (input não-confiável): aplica a allowlist de campos que
   # o utilizador pode alterar. Campos internos (watermark, etag) NÃO passam aqui.
-  def update_subscription(%FeedSubscription{} = sub, attrs) do
-    with {:ok, updated} <- do_update(sub, normalize_attrs(attrs)) do
+  def update_subscription(%FeedSubscription{} = sub, attrs, opts \\ []) do
+    attrs = attrs |> normalize_attrs() |> reprime_for_lives(sub, opts)
+
+    with {:ok, updated} <- do_update(sub, attrs) do
       Backup.sync()
       {:ok, updated}
     end
   end
+
+  # Ligar include_lives numa assinatura que já existia: as lives anteriores a hoje
+  # ainda estariam acima do watermark e entrariam todas de uma vez (backfill). Empurra
+  # o watermark até a live mais recente que já está no feed (ou até agora, se o feed
+  # não responder). Só avança, nunca recua. O custo é um vídeo longo publicado entre a
+  # última checagem e a live mais recente não ser visto: no máximo algumas horas.
+  defp reprime_for_lives(%{include_lives: v} = attrs, %FeedSubscription{source: "youtube", include_lives: false} = sub, opts)
+       when v in [true, "true"] do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+    current = sub.last_published_at || now
+
+    mark =
+      case YoutubeFeed.fetch_channel_episodes(sub.feed_ref, Keyword.put(opts, :include_lives, true)) do
+        {:ok, %{episodes: episodes}} ->
+          case episodes |> Enum.filter(& &1["live"]) |> latest_episode() do
+            {nil, _} -> current
+            {live_dt, _} -> Enum.max([current, live_dt], DateTime)
+          end
+
+        other ->
+          Logger.warning("[Feeds] reprime de lives falhou p/ #{sub.feed_ref}: #{inspect(other)}; watermark vai para agora")
+          now
+      end
+
+    Map.put(attrs, :last_published_at, mark)
+  end
+
+  defp reprime_for_lives(attrs, _sub, _opts), do: attrs
 
   # Update interno (confiável): grava watermark/etag/last_checked_at diretamente,
   # sem a allowlist. O changeset ainda é o guarda (só casta @castable).
@@ -85,7 +115,7 @@ defmodule Toscanini.Feeds do
   pula isso (a restauração em lote não reescreve o arquivo).
   """
   def subscribe(attrs, opts \\ []) do
-    attrs = attrs |> normalize_attrs() |> infer_source()
+    attrs = attrs |> normalize_attrs() |> infer_source() |> default_include_lives()
     # Sem check_days explícito → inferir a janela quente da cadência do feed no
     # priming (ver infer_check_days/2). check_days presente (mesmo []) é respeitado.
     infer_schedule? = not Map.has_key?(attrs, :check_days)
@@ -148,7 +178,7 @@ defmodule Toscanini.Feeds do
     do: Pocketcasts.fetch_podcast_episodes(sub.feed_ref, Keyword.take(opts, [:etag, :last_modified]))
 
   defp fetch_episodes(%FeedSubscription{source: "youtube"} = sub, opts),
-    do: YoutubeFeed.fetch_channel_episodes(sub.feed_ref, opts)
+    do: YoutubeFeed.fetch_channel_episodes(sub.feed_ref, Keyword.put(opts, :include_lives, sub.include_lives))
 
   defp fetch_episodes(%FeedSubscription{source: source}, _opts), do: {:error, {:unsupported_source, source}}
 
@@ -158,12 +188,23 @@ defmodule Toscanini.Feeds do
   # Nome do collector no mapa de pipelines.ex — coincide com o source.
   defp collector(%FeedSubscription{source: source}), do: source
 
-  # YouTube: estreia (premiere) aparece no feed antes de o vídeo existir. Corta a
-  # lista (asc) no primeiro vídeo `upcoming?`: o watermark só avança até o último
-  # submetido e a estreia volta a ser "nova" na próxima checagem. Trade-off: segura
-  # também os vídeos publicados depois dela até ela ir ao ar.
+  # YouTube: estreia (premiere) ou live aparece no feed antes de o vídeo existir. Corta
+  # a lista (asc) no primeiro vídeo `upcoming?`: o watermark só avança até o último
+  # decidido e a estreia/live volta a ser "nova" na próxima checagem. Trade-off: segura
+  # também os vídeos publicados depois dela até ela ir ao ar (ou encerrar).
+  #
+  # Prazo: estreia/live que passou mais de @max_overdue_hours do horário (agendado ou de
+  # início) e segue upcoming/ao vivo é abandonada, senão uma transmissão 24/7 (ou uma
+  # live agendada que nunca começou) congelaria o canal para sempre. A abandonada não é
+  # submetida, mas o watermark passa por ela.
+  #
+  # Devolve `{ready, skipped}`: `ready` é submetido; o watermark avança até o mais
+  # recente de `ready ++ skipped`.
+  @max_overdue_hours 72
+
   defp hold_upcoming(%FeedSubscription{source: "youtube"} = sub, new, opts) do
-    {ready, held} = Enum.split_while(new, fn {ep, _dt} -> not YoutubeFeed.upcoming?(ep["uuid"], opts) end)
+    now_s = System.os_time(:second)
+    {ready, skipped, held} = split_decided(new, opts, now_s, [], [])
 
     case held do
       [{ep, _} | _] ->
@@ -173,10 +214,29 @@ defmodule Toscanini.Feeds do
         :ok
     end
 
-    ready
+    for {ep, _} <- skipped do
+      Logger.warning("[Feeds] #{sub.feed_ref}: estreia/live #{ep["uuid"]} passou de #{@max_overdue_hours}h do horário e segue sem terminar; abandonando")
+    end
+
+    {ready, skipped}
   end
 
-  defp hold_upcoming(_sub, new, _opts), do: new
+  defp hold_upcoming(_sub, new, _opts), do: {new, []}
+
+  defp split_decided([], _opts, _now_s, ready, skipped), do: {Enum.reverse(ready), Enum.reverse(skipped), []}
+
+  defp split_decided([{ep, _} = item | rest] = all, opts, now_s, ready, skipped) do
+    case YoutubeFeed.live_state(ep["uuid"], opts) do
+      :ready ->
+        split_decided(rest, opts, now_s, [item | ready], skipped)
+
+      {:upcoming, ts} when is_integer(ts) and now_s - ts > @max_overdue_hours * 3600 ->
+        split_decided(rest, opts, now_s, ready, [item | skipped])
+
+      {:upcoming, _ts} ->
+        {Enum.reverse(ready), Enum.reverse(skipped), all}
+    end
+  end
 
   # ---- Inferência da janela quente ------------------------------------------
 
@@ -347,7 +407,7 @@ defmodule Toscanini.Feeds do
         {:ok, :no_change}
 
       {:ok, %{episodes: episodes} = feed} ->
-        new = sub |> hold_upcoming(new_episodes(episodes, sub.last_published_at), opts)
+        {new, skipped} = sub |> hold_upcoming(new_episodes(episodes, sub.last_published_at), opts)
 
         base = %{
           etag:            feed[:etag],
@@ -356,7 +416,8 @@ defmodule Toscanini.Feeds do
         }
 
         if new == [] do
-          {:ok, _} = do_update(sub, base)
+          # Nada a submeter; se só sobrou live/estreia abandonada, o watermark passa por ela.
+          {:ok, _} = do_update(sub, Map.merge(base, watermark_for(skipped)))
           {:ok, :no_change}
         else
           urls = Enum.map(new, fn {ep, _dt} -> episode_url(sub, ep) end)
@@ -379,13 +440,7 @@ defmodule Toscanini.Feeds do
                 "batch #{batch.id}"
             end
 
-          {latest_dt, latest_uuid} = latest_episode(Enum.map(new, fn {ep, _} -> ep end))
-
-          {:ok, _} =
-            do_update(
-              sub,
-              Map.merge(base, %{last_published_at: latest_dt, last_episode_uuid: latest_uuid})
-            )
+          {:ok, _} = do_update(sub, Map.merge(base, watermark_for(new ++ skipped)))
 
           Logger.info("[Feeds] #{sub.feed_ref}: #{length(new)} episódio(s) novo(s) → #{ref}")
           {:ok, {:submitted, length(new)}}
@@ -436,6 +491,14 @@ defmodule Toscanini.Feeds do
 
     Dispatcher.advance(pipeline_id)
     pipeline_id
+  end
+
+  # Novo watermark a partir de itens `{ep, dt}`: o episódio mais recente. [] → sem mudança.
+  defp watermark_for([]), do: %{}
+
+  defp watermark_for(items) do
+    {latest_dt, latest_uuid} = latest_episode(Enum.map(items, fn {ep, _} -> ep end))
+    %{last_published_at: latest_dt, last_episode_uuid: latest_uuid}
   end
 
   defp touch_checked(sub, now) do
@@ -509,7 +572,12 @@ defmodule Toscanini.Feeds do
     end
   end
 
-  @allowed_keys ~w(source feed_ref url title active auto_annotate check_days
+  # Assinatura nova de YouTube lê também as lives, salvo pedido em contrário. As que já
+  # existiam ficam como estão (a migration põe false).
+  defp default_include_lives(%{source: "youtube"} = attrs), do: Map.put_new(attrs, :include_lives, true)
+  defp default_include_lives(attrs), do: attrs
+
+  @allowed_keys ~w(source feed_ref url title active auto_annotate include_lives check_days
                    hot_interval_min idle_interval_min)a
 
   # Aceita chaves string (HTTP/JSON) ou atom; ignora chaves desconhecidas;

@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.2.62] — 2026-11-27
+
+### Feeds do YouTube passam a seguir as lives (a gravação entra depois que a live acaba)
+
+O feed de canal lia só a playlist de vídeos longos (`UULF…`), então um canal cujo conteúdo é quase todo live (caso do
+Tech Excellence: a `UULF` devolve 404, tudo está na `UULV…`) era assinado e ficava mudo para sempre. O filtro de lives
+existia por causa da demora entre a live entrar no feed e a gravação ficar pronta, e isso já é coberto pelo
+`live_status` do yt-dlp, então a restrição vira geral em vez de uma segunda assinatura por canal.
+
+- **`YoutubeFeed.fetch_channel_episodes/2` com `include_lives: true`** lê `UULF` e `UULV`, junta por `videoId` e marca
+  com `"live" => true` o que veio só das lives. Cada playlist em 404 conta como vazia (canal sem vídeos longos ou sem
+  lives); as duas em 404 é erro. Qualquer outra falha de uma das duas (rede, 5xx, XML) falha o conjunto: seguir só com
+  uma deixaria o watermark passar por uma live ainda não vista. O GET condicional fica desligado nesse modo (o feed
+  nunca devolveu 304).
+- **`include_lives` por assinatura** (migration, `null: false`, default `false`): as 99 assinaturas existentes mantêm o
+  comportamento de antes. `Feeds.subscribe/2` cria as novas de YouTube com `true` (explícito `false` é respeitado). O
+  priming do watermark e a inferência de `check_days` já contam as lives, senão a primeira checagem despejaria as lives
+  mais novas que o último vídeo longo. Exposto em `POST/PUT /subscriptions`, `GET /subscriptions` e nas tools
+  `subscribe_feed`/`update_feed` do MCP.
+- **Ligar `include_lives` numa assinatura que já existia** empurra o watermark até a live mais recente já publicada (ou
+  até agora, se o feed não responder): sem backfill das lives antigas. Só avança, nunca recua.
+- **Prazo para estreia/live que não termina.** `YoutubeFeed.live_state/2` (a `upcoming?/2` agora é um wrapper) devolve
+  também o `release_timestamp`. Estreia/live ainda `upcoming`/`is_live` mais de 72 h depois do horário (agendado ou de
+  início) é abandonada: não é submetida e o watermark passa por ela. Sem isso uma transmissão 24/7 congelaria o canal
+  (o corte em `hold_upcoming` segura também os vídeos publicados depois). Vale para todo YouTube, não só com lives. Sem
+  timestamp (`NA`) segue segurando, como antes.
+- **`SUBSCRIPTIONS.md`** ganha a coluna `lives` (no fim). O arquivo antigo de 8 colunas continua restaurável, com
+  `lives = não`.
+- **Trade-off conhecido:** uma live agendada com dias de antecedência segura o canal (e os vídeos publicados depois
+  dela) até ela acabar, o mesmo que já valia para estreia.
+- Testes: leitura das duas playlists (merge, dedup, marca de live, 404 por lado, falha de um lado derruba o conjunto,
+  sem GET condicional), `live_state/2`, live encerrada/no ar/agendada/abandonada/limite de 72 h, assinatura nova x
+  antiga, canal só com lives, reprimagem ao ligar, backup (ida e volta, 8 colunas legado). Validado contra uma cópia do
+  banco de produção com rede e yt-dlp reais (migration, `@TechExcellence`: 3 lives encerradas entram no batch; TeClas
+  antiga segue só na `UULF`; ligar lives nela não gera backlog).
+
 ## [0.2.61] — 2026-11-20
 
 ### Retry e snooze voltam ao portão da fila de transcrição
