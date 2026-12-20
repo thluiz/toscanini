@@ -11,14 +11,37 @@ DENO_BIN="${DENO_BIN:-$HOME/.deno/bin/deno}"
 
 say() { printf '[setup-host] %s\n' "$*"; }
 
-# --- yt-dlp: always upgrade to latest, YouTube extraction breaks often
-say "Upgrading yt-dlp (pip3 --user)..."
-pip3 install --user --upgrade --quiet yt-dlp
+# --- yt-dlp: always install the latest release, YouTube extraction breaks often.
+# Standalone binary (PyInstaller bundle with its own Python), not pip: yt-dlp
+# deprecated Python 3.10 (the host's python3), and once releases stop
+# installing on it, `pip install --upgrade` would silently pin an old yt-dlp.
+case "$(uname -m)" in
+  x86_64)  YTDLP_ASSET="yt-dlp_linux" ;;
+  aarch64) YTDLP_ASSET="yt-dlp_linux_aarch64" ;;
+  *) say "ERROR: no yt-dlp standalone build for $(uname -m)" >&2; exit 1 ;;
+esac
 
-if [[ ! -x "$YTDLP_BIN" ]]; then
-  say "ERROR: yt-dlp not found at $YTDLP_BIN after install" >&2
+# Drop the old pip install first, so a later `pip uninstall` can't delete the
+# binary that now lives at the same path.
+if pip3 show yt-dlp >/dev/null 2>&1; then
+  say "Removing pip-installed yt-dlp..."
+  pip3 uninstall --yes --quiet yt-dlp
+fi
+
+say "Downloading yt-dlp ($YTDLP_ASSET, latest release)..."
+mkdir -p "$(dirname "$YTDLP_BIN")"
+YTDLP_TMP="$(mktemp "$(dirname "$YTDLP_BIN")/.yt-dlp.XXXXXX")"
+trap 'rm -f "$YTDLP_TMP"' EXIT
+curl -fsSL -o "$YTDLP_TMP" "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YTDLP_ASSET"
+chmod +x "$YTDLP_TMP"
+
+# Only replace the working binary with one that runs.
+if ! "$YTDLP_TMP" --version >/dev/null 2>&1; then
+  say "ERROR: downloaded yt-dlp does not run; keeping the current one" >&2
   exit 1
 fi
+mv -f "$YTDLP_TMP" "$YTDLP_BIN"
+trap - EXIT
 
 # --- deno: required JS runtime for yt-dlp 2026.06+ YouTube extraction
 if [[ -x "$DENO_BIN" ]]; then

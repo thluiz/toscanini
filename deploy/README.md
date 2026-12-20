@@ -18,7 +18,10 @@ Gerenciados manualmente (instalação inicial, não cobertos pelo script):
 
 Gerenciados pelo `setup-host.sh` (rodar como o usuário do serviço):
 
-- `yt-dlp` em `~/.local/bin/yt-dlp` — atualizado a cada execução
+- `yt-dlp` em `~/.local/bin/yt-dlp` — binário standalone da última release
+  (`yt-dlp_linux`, traz o próprio Python), baixado a cada execução. Não usa
+  mais o pip: o yt-dlp descontinuou o Python 3.10 do host, e o pip ficaria
+  preso numa versão velha quando as releases deixassem de instalar nele
 - `deno` em `~/.deno/bin/deno` — runtime JS exigido pelo yt-dlp ≥ `2026.06`
   para extração do YouTube
 

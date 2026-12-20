@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.65] — 2026-12-20
+
+### yt-dlp do host vira o binário standalone da release (sai o pip)
+
+O yt-dlp avisa a cada chamada que descontinuou o Python 3.10, que é o `python3` do HermesTools. Quando as releases
+deixarem de instalar no 3.10, o `pip install --user --upgrade` do `setup-host.sh` passaria a manter, sem erro, uma
+versão cada vez mais velha, e o YouTube quebra versão velha em semanas.
+
+- **`deploy/setup-host.sh`** baixa `yt-dlp_linux` (ou `_aarch64`) da última release para `~/.local/bin/yt-dlp`, o
+  mesmo caminho de antes (`TOSCANINI_YTDLP_BIN` não muda). O binário traz o próprio Python. Antes remove o pacote pip,
+  se houver, para um `pip uninstall` futuro não apagar o binário. Baixa num arquivo temporário e só troca o atual se o
+  novo rodar `--version`.
+- Só o Toscanini usa yt-dlp no host, sempre pelo binário (nenhum `import yt_dlp`).
+- Validado num HOME temporário: instala, reexecuta sem erro, e o binário (2026.12.12) busca metadata do YouTube com o
+  deno do PATH.
+
 ## [0.2.64] — 2026-12-20
 
 ### YouTube pedindo para diminuir o ritmo: coleta reagendada para 30 min e 1 h, não re-tentada em segundos
