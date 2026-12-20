@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.66] — 2026-12-20
+
+### Check de feed que falha espera o próximo sweep; aviso só com 3 falhas seguidas do mesmo feed
+
+O `FeedCheckWorker` tinha `max_attempts: 3` com o backoff curto do Oban: um 503 do YouTube virava mais duas
+requisições ao mesmo host em segundos e, no descarte, um aviso no Telegram. Nos 10 dias até 2026-12-20 foram 96 checks
+do YouTube descartados assim, de 4 a 20 avisos por dia, e foi no meio deles que se perdeu o único aviso que importava
+(o collect do dia 15).
+
+- **`FeedCheckWorker` com uma tentativa só.** Check falho não é re-tentado: o `last_checked_at` fica intacto, o feed
+  segue devido e o próximo sweep tenta de novo. O job termina `:ok`, então o `ObanNotifier` não avisa mais por check.
+- **`consecutive_failures` na assinatura** (migration, `null: false`, default `0`). `Feeds.check/2` soma 1 a cada
+  falha e zera em qualquer check que dá certo (inclusive `304`). Fica fora da allowlist da API; aparece no
+  `GET /subscriptions`.
+- **Aviso por feed** (`FeedCheckWorker.notification/2`): um "feed sem resposta" quando o mesmo feed chega a 3 falhas
+  seguidas (só nessa, não a cada uma depois) e um "feed voltou" quando ele responde de novo depois de ter avisado. Num
+  feed quente (de hora em hora) são 3 horas sem resposta; num feed só na rede de segurança, 3 âncoras.
+- Testes: `notification/2` (1ª e 2ª sem aviso, 3ª avisa, 4ª+ não repete, recuperação só depois de ter avisado),
+  contador no `Feeds.check/2` (soma sem tocar em `last_checked_at`, zera no sucesso), API não aceita o campo. As
+  migrations da 0.2.62 e desta rodam limpas numa cópia do banco de produção (100 assinaturas, contador em 0).
+
 ## [0.2.65] — 2026-12-20
 
 ### yt-dlp do host vira o binário standalone da release (sai o pip)

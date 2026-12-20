@@ -28,12 +28,15 @@ defmodule Toscanini.FeedSubscription do
     field :last_checked_at,   :utc_datetime
     field :etag,              :string
     field :last_modified,     :string
+    # Checks seguidos que falharam; zera no primeiro que dá certo. Gravado só por
+    # `Feeds.check/2` (fora da allowlist da API). Ver `FeedCheckWorker`.
+    field :consecutive_failures, :integer, default: 0
     timestamps()
   end
 
   @castable ~w(source feed_ref title active auto_annotate include_lives check_days hot_interval_min
                idle_interval_min last_published_at last_episode_uuid
-               last_checked_at etag last_modified)a
+               last_checked_at etag last_modified consecutive_failures)a
 
   def changeset(sub, attrs) do
     sub

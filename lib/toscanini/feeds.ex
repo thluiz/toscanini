@@ -410,9 +410,10 @@ defmodule Toscanini.Feeds do
         {new, skipped} = sub |> hold_upcoming(new_episodes(episodes, sub.last_published_at), opts)
 
         base = %{
-          etag:            feed[:etag],
-          last_modified:   feed[:last_modified],
-          last_checked_at: now
+          etag:                 feed[:etag],
+          last_modified:        feed[:last_modified],
+          last_checked_at:      now,
+          consecutive_failures: 0
         }
 
         if new == [] do
@@ -447,7 +448,10 @@ defmodule Toscanini.Feeds do
         end
 
       {:error, reason} ->
-        Logger.warning("[Feeds] check falhou p/ #{sub.feed_ref}: #{inspect(reason)}")
+        # Conta a falha; last_checked_at fica intacto, então o feed segue devido e o
+        # próximo sweep tenta de novo.
+        {:ok, _} = do_update(sub, %{consecutive_failures: (sub.consecutive_failures || 0) + 1})
+        Logger.warning("[Feeds] check falhou p/ #{sub.feed_ref} (#{(sub.consecutive_failures || 0) + 1}ª seguida): #{inspect(reason)}")
         {:error, reason}
     end
   end
@@ -502,7 +506,7 @@ defmodule Toscanini.Feeds do
   end
 
   defp touch_checked(sub, now) do
-    {:ok, _} = do_update(sub, %{last_checked_at: now})
+    {:ok, _} = do_update(sub, %{last_checked_at: now, consecutive_failures: 0})
     :ok
   end
 

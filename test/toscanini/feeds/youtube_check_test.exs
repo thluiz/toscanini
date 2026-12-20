@@ -343,4 +343,34 @@ defmodule Toscanini.Feeds.YoutubeCheckTest do
       assert Repo.aggregate(Pipeline, :count) == 1
     end
   end
+
+  describe "consecutive_failures" do
+    test "soma a cada check falho, sem tocar em last_checked_at; zera no primeiro que dá certo" do
+      sub = live_sub_at(~U[2030-01-01 00:00:00Z])
+      checked_before = ~U[2026-01-01 00:00:00Z]
+      {:ok, sub} = sub |> FeedSubscription.changeset(%{last_checked_at: checked_before}) |> Repo.update()
+      assert sub.consecutive_failures == 0
+
+      down = live_opts(%{}, %{live: {:status, 503}})
+      assert {:error, _} = Feeds.check(sub, down)
+      sub = Repo.get!(FeedSubscription, sub.id)
+      assert sub.consecutive_failures == 1
+      assert sub.last_checked_at == checked_before
+
+      assert {:error, _} = Feeds.check(sub, down)
+      sub = Repo.get!(FeedSubscription, sub.id)
+      assert sub.consecutive_failures == 2
+
+      assert {:ok, :no_change} = Feeds.check(sub, live_opts())
+      sub = Repo.get!(FeedSubscription, sub.id)
+      assert sub.consecutive_failures == 0
+      assert sub.last_checked_at != checked_before
+    end
+
+    test "não é aceito pela API (update_subscription ignora)" do
+      sub = live_sub_at(~U[2030-01-01 00:00:00Z])
+      {:ok, updated} = Feeds.update_subscription(sub, %{"consecutive_failures" => 7})
+      assert updated.consecutive_failures == 0
+    end
+  end
 end
