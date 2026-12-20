@@ -6,6 +6,9 @@ defmodule Mix.Tasks.Toscanini.RestoreSubscriptions do
 
       mix toscanini.restore_subscriptions [--file CAMINHO] [--dry-run]
 
+  Sem `--file`, lê o do clone espelho (`data/subscriptions-mirror`) se existir, e
+  senão o da raiz do repo.
+
   Pré-requisito: o banco já migrado (`mix ecto.migrate`). Assinaturas que já
   existem (mesmo `source` + `feed_ref`) são puladas. Cada uma passa por
   `Toscanini.Feeds.subscribe/2`, que busca o feed no PocketCasts para gravar o
@@ -24,7 +27,7 @@ defmodule Mix.Tasks.Toscanini.RestoreSubscriptions do
   def run(argv) do
     {opts, _, _} = OptionParser.parse(argv, strict: [file: :string, dry_run: :boolean])
 
-    file = opts[:file] || Backup.path() || "SUBSCRIPTIONS.md"
+    file = opts[:file] || default_file()
 
     Mix.Task.run("app.config")
     {:ok, _} = Application.ensure_all_started(:ecto_sqlite3)
@@ -60,5 +63,12 @@ defmodule Mix.Tasks.Toscanini.RestoreSubscriptions do
     end
 
     if failed != [], do: exit({:shutdown, 1})
+  end
+
+  # O clone espelho tem a versão mais nova; num host novo ele ainda não existe e
+  # vale a cópia da raiz do repo, que chega pelo git.
+  defp default_file do
+    mirror = Backup.path()
+    if mirror && File.exists?(mirror), do: mirror, else: Backup.file_name()
   end
 end

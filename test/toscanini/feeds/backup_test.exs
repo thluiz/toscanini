@@ -4,8 +4,10 @@ defmodule Toscanini.Feeds.BackupTest do
   função `:subscribe` injetada (sem rede).
   """
   use Toscanini.DataCase, async: false
+  use Oban.Testing, repo: Toscanini.Repo, engine: Oban.Engines.Lite
 
   alias Toscanini.{FeedSubscription, Feeds.Backup}
+  alias Toscanini.Workers.SubscriptionsMirrorWorker
 
   defp sub(attrs) do
     struct(
@@ -127,9 +129,23 @@ defmodule Toscanini.Feeds.BackupTest do
   end
 
   describe "sync/0" do
-    test "desligado no ambiente de teste (path nil)" do
+    test "desligado no ambiente de teste (mirror_dir nil)" do
+      assert Backup.mirror_dir() == nil
       assert Backup.path() == nil
       assert Backup.sync() == :disabled
+      refute_enqueued worker: SubscriptionsMirrorWorker
+    end
+
+    test "ligado: agenda o espelho, e chamadas seguidas reaproveitam o mesmo job" do
+      Application.put_env(:toscanini, :subscriptions_mirror_dir, "data/subscriptions-mirror")
+      on_exit(fn -> Application.put_env(:toscanini, :subscriptions_mirror_dir, nil) end)
+
+      assert Backup.path() == "data/subscriptions-mirror/SUBSCRIPTIONS.md"
+      assert Backup.sync() == :ok
+      assert Backup.sync() == :ok
+      assert Backup.sync() == :ok
+
+      assert [_one] = all_enqueued(worker: SubscriptionsMirrorWorker)
     end
   end
 end

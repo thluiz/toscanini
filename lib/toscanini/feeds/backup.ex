@@ -4,47 +4,77 @@ defmodule Toscanini.Feeds.Backup do
   na raiz do repositório) e a restauração a partir dele.
 
   O banco (`data/orchestrator.db`) não tem backup: quase tudo nele é transacional
-  (`oban_jobs`), exceto `feed_subscriptions`, que é configuração. Este módulo
-  reescreve o arquivo sempre que uma assinatura é criada, alterada ou removida
-  (`Feeds.subscribe/2`, `Feeds.update_subscription/2`, `Feeds.delete_subscription/1`),
-  e `restore/2` (via `mix toscanini.restore_subscriptions`) recria as assinaturas
-  a partir dele.
+  (`oban_jobs`), exceto `feed_subscriptions`, que é configuração. Sempre que uma
+  assinatura é criada, alterada ou removida (`Feeds.subscribe/2`,
+  `Feeds.update_subscription/2`, `Feeds.delete_subscription/1`), `sync/0` agenda o
+  `Workers.SubscriptionsMirrorWorker`, que regrava o arquivo a partir do banco num
+  clone só dele (`mirror_dir/0`, por padrão `data/subscriptions-mirror`) e faz commit
+  e push. O clone de onde o serviço roda não é tocado: nem fica modificado, nem
+  puxa código. `restore/2` (via `mix toscanini.restore_subscriptions`) recria as
+  assinaturas a partir do arquivo.
 
   O arquivo não guarda o watermark (`last_published_at`, `last_episode_uuid`,
   `last_checked_at`, etag): muda a cada checagem e geraria ruído. Na restauração
   cada assinatura passa por `Feeds.subscribe/2`, que grava um watermark novo
   (episódio mais recente do feed) sem processar o catálogo (backfill off).
 
-  Escrever o arquivo nunca derruba a operação que o chamou: falha só vira log.
-  O commit no git é manual.
+  Agendar o espelho nunca derruba a operação que o chamou: falha só vira log.
   """
   import Ecto.Query
   require Logger
 
   alias Toscanini.{Repo, Feeds, FeedSubscription}
+  alias Toscanini.Workers.SubscriptionsMirrorWorker
 
-  @default_path "SUBSCRIPTIONS.md"
+  @file_name "SUBSCRIPTIONS.md"
+  @default_mirror_dir "data/subscriptions-mirror"
+  # Atraso do job: mudanças seguidas (ex.: várias assinaturas de uma vez) caem no
+  # mesmo job `unique` e viram um commit só.
+  @debounce_s 30
   # 9 colunas desde a v0.2.62 (`lives` no fim). O arquivo de 8 colunas, de antes disso,
   # ainda é aceito na leitura: `lives` = não, que era o comportamento daquela época.
   @columns 9
   @legacy_columns 8
 
+  @doc "Nome do arquivo, igual no clone espelho e na raiz do repo."
+  def file_name, do: @file_name
+
   @doc """
-  Caminho do arquivo (relativo ao WorkingDirectory do serviço, que é a raiz do
-  repo). `nil` desliga a escrita; o ambiente de teste faz isso.
+  Diretório do clone espelho (relativo ao WorkingDirectory do serviço, que é a raiz
+  do repo; `data/` está no `.gitignore`). `nil` desliga o espelho; o ambiente de
+  teste faz isso.
   """
-  def path, do: Application.get_env(:toscanini, :subscriptions_md_path, @default_path)
+  def mirror_dir, do: Application.get_env(:toscanini, :subscriptions_mirror_dir, @default_mirror_dir)
+
+  @doc "Caminho do `SUBSCRIPTIONS.md` dentro do clone espelho, ou `nil` com o espelho desligado."
+  def path do
+    case mirror_dir() do
+      nil -> nil
+      dir -> Path.join(dir, @file_name)
+    end
+  end
 
   # ---- Escrita --------------------------------------------------------------
 
   @doc """
-  Reescreve o arquivo com o estado atual do banco. Devolve `:ok`, `:unchanged`,
-  `:disabled` ou `{:error, exception}`. Não grava se o conteúdo for idêntico.
+  Agenda a atualização do espelho (`Workers.SubscriptionsMirrorWorker`, fila
+  `git_commit`). Devolve `:ok`, `:disabled` ou `{:error, reason}`; nunca levanta.
+  Chamadas seguidas dentro da janela do `unique` reaproveitam o job já agendado.
   """
   def sync do
-    case path() do
-      nil -> :disabled
-      p -> write(p, render(list()))
+    case mirror_dir() do
+      nil ->
+        :disabled
+
+      _dir ->
+        case Oban.insert(SubscriptionsMirrorWorker.new(%{}, schedule_in: @debounce_s)) do
+          {:ok, _job} ->
+            :ok
+
+          {:error, reason} = e ->
+            Logger.warning("[Feeds.Backup] não consegui agendar o espelho: #{inspect(reason)}")
+            e
+        end
     end
   rescue
     e ->
@@ -52,23 +82,11 @@ defmodule Toscanini.Feeds.Backup do
       {:error, e}
   end
 
+  @doc "Conteúdo do `SUBSCRIPTIONS.md` para o estado atual do banco."
+  def current_content, do: render(list())
+
   defp list do
     Repo.all(from s in FeedSubscription, order_by: [asc: fragment("lower(?)", s.title), asc: s.feed_ref])
-  end
-
-  defp write(p, content) do
-    if File.read(p) == {:ok, content} do
-      :unchanged
-    else
-      tmp = p <> ".tmp"
-      File.write!(tmp, content)
-      File.rename!(tmp, p)
-      :ok
-    end
-  rescue
-    e ->
-      Logger.warning("[Feeds.Backup] não consegui gravar #{p}: #{Exception.message(e)}")
-      {:error, e}
   end
 
   # ---- Formato --------------------------------------------------------------
@@ -78,7 +96,7 @@ defmodule Toscanini.Feeds.Backup do
     header = """
     # Inscrições de feeds
 
-    Backup da configuração da tabela `feed_subscriptions`, reescrito automaticamente quando uma assinatura é criada, alterada ou removida. Não editar à mão: a próxima escrita sobrescreve.
+    Backup da configuração da tabela `feed_subscriptions`, regravado a partir do banco e enviado ao git automaticamente quando uma assinatura é criada, alterada ou removida. Não editar à mão: a próxima escrita sobrescreve.
 
     Não inclui a marca do último episódio visto (`last_episode_uuid`, `last_published_at`, `last_checked_at`), que muda a cada checagem. Na restauração, cada assinatura ganha uma marca nova (o episódio mais recente do feed), sem reprocessar o catálogo.
 

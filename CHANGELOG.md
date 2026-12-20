@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.69] — 2026-12-20
+
+### `SUBSCRIPTIONS.md` vai para o git sozinho, a partir de um clone só dele
+
+Até aqui o arquivo era regravado na raiz do clone de serviço a cada mudança de assinatura, mas o commit era manual.
+Na prática ficava modificado no host: em 2026-12-20 o git tinha 91 assinaturas e o banco 100, e as 9 novas só
+existiam no mesmo disco do banco.
+
+- **`Workers.SubscriptionsMirrorWorker`** (fila `git_commit`): mantém um clone do repo em `data/subscriptions-mirror`
+  (criado no primeiro uso a partir do `origin` do clone de serviço; `data/` já está no `.gitignore`). Cada execução faz
+  `fetch` + `reset --hard origin/main`, regrava o arquivo a partir do banco e só commita e dá push se mudou. Push
+  rejeitado volta como erro e o Oban tenta de novo (até 10 vezes), recomeçando do `fetch`.
+- **`Feeds.Backup.sync/0`** deixa de gravar na raiz do clone de serviço e só agenda o worker (atraso de 30 s, `unique`
+  de 60 s): várias mudanças seguidas viram um commit. O clone de serviço não fica mais com o arquivo modificado e nunca
+  puxa código por causa disso.
+- **`mix toscanini.restore_subscriptions`** sem `--file` lê a cópia do espelho se existir, e senão a da raiz.
+- Config: `:subscriptions_mirror_dir` (substitui `:subscriptions_md_path`; `nil` desliga, como nos testes),
+  `:subscriptions_mirror_remote`, `:subscriptions_mirror_branch`.
+- O cabeçalho do arquivo passa a dizer que ele vai para o git automaticamente.
+
 ## [0.2.68] — 2026-12-20
 
 ### Whisper na CPU: slots e inferência em lote por janela do agendador (versiona o que já rodava em produção)

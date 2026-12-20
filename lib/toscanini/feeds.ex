@@ -111,8 +111,8 @@ defmodule Toscanini.Feeds do
 
   `opts` repassa `:fetch`/`:runner` ao `YoutubeFeed` (seams de teste).
 
-  Reescreve o `SUBSCRIPTIONS.md` ao final (`Feeds.Backup.sync/0`); `sync: false`
-  pula isso (a restauração em lote não reescreve o arquivo).
+  Agenda o espelho do `SUBSCRIPTIONS.md` ao final (`Feeds.Backup.sync/0`);
+  `sync: false` pula isso (a restauração em lote não mexe no espelho).
   """
   def subscribe(attrs, opts \\ []) do
     attrs = attrs |> normalize_attrs() |> infer_source() |> default_include_lives()

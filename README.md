@@ -227,13 +227,13 @@ The database is **not backed up**. `data/` is untracked and `oban_jobs` (million
 
 The one table that is configuration is `feed_subscriptions`. Its settings are mirrored in [`SUBSCRIPTIONS.md`](SUBSCRIPTIONS.md) (title, `feed_ref`, `active`, `auto_annotate`, `check_days`, intervals, `lives`). The last-seen-episode watermark is left out on purpose.
 
-**Keeping it current:** the file is rewritten automatically whenever a subscription is created, updated or deleted (`Toscanini.Feeds.Backup.sync/0`, called from `Feeds`). A failed write is only logged. **Committing it is manual**: until it is pushed, the file lives on the same disk as the database.
+**Keeping it current:** whenever a subscription is created, updated or deleted, `Toscanini.Feeds.Backup.sync/0` (called from `Feeds`) schedules `Toscanini.Workers.SubscriptionsMirrorWorker` on the `git_commit` queue. The worker keeps its own clone of this repo in `data/subscriptions-mirror` (`data/` is gitignored; the clone is created on first use from the service clone's `origin`), resets it to `origin/main`, regenerates `SUBSCRIPTIONS.md` from the database, and commits and pushes only if the file changed. The service's own clone is never touched, so it neither shows a modified file nor pulls code. The job is delayed 30 s and unique, so a burst of changes becomes one commit; a rejected push is retried by Oban and starts again from the fetch. Config: `:subscriptions_mirror_dir` (`nil` turns it off, as in tests), `:subscriptions_mirror_remote`, `:subscriptions_mirror_branch`.
 
 **To restore after losing the database:**
 
 1. Install the code and the systemd unit (`deploy/README.md`), then `mix deps.get`.
 2. `mix ecto.migrate` against an empty `data/orchestrator.db`.
-3. `mix toscanini.restore_subscriptions` (options: `--file PATH`, `--dry-run`). It reads `SUBSCRIPTIONS.md`, skips subscriptions that already exist and recreates the rest through `Feeds.subscribe/2`. Each one is fetched from PocketCasts to set a fresh watermark (the latest episode, no backfill), so it needs network. It starts only the Repo and the HTTP client, not Oban or the endpoint. Exit status 1 if any subscription fails.
+3. `mix toscanini.restore_subscriptions` (options: `--file PATH`, `--dry-run`). It reads `SUBSCRIPTIONS.md` (the mirror clone's copy if it exists, otherwise the one at the repo root), skips subscriptions that already exist and recreates the rest through `Feeds.subscribe/2`. Each one is fetched from PocketCasts to set a fresh watermark (the latest episode, no backfill), so it needs network. It starts only the Repo and the HTTP client, not Oban or the endpoint. Exit status 1 if any subscription fails.
 4. `pipelines` (processing history) is not restored. Whether anything depends on it to avoid reprocessing was not verified.
 
 ## Queues
