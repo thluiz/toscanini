@@ -153,15 +153,46 @@ DATA_DIR = os.environ.get("TOSCANINI_DATA_DIR", "/home/hermes/services/toscanini
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 
-def window_allows_gpu(schedules, now):
+def current_window(schedules, now):
     """Mesma regra de Toscanini.Scheduler.window_for/2: a primeira janela que casa
-    com a hora e o dia ('days' ausente = todos os dias) decide se a GPU vale."""
+    com a hora e o dia ('days' ausente = todos os dias) vale."""
     day = WEEKDAYS[now.weekday()]
     for w in schedules.get("transcribe", []):
         days = w.get("days")
         if w["from"] <= now.hour < w["to"] and (days is None or day in days):
-            return w.get("gpu", False)
-    return False
+            return w
+    return None
+
+
+def window_allows_gpu(schedules, now):
+    w = current_window(schedules, now)
+    return bool(w and w.get("gpu", False))
+
+
+def window_cpu_slots(schedules, now):
+    """Slots de CPU da janela ('cpu_slots'); sem o campo, MAX_CPU_SLOTS. Com cores
+    altos por job (ex.: 22 de 32), a janela limita a 1 slot para dois jobs de CPU
+    não disputarem os mesmos núcleos quando a GPU fica indisponível."""
+    w = current_window(schedules, now)
+    n = w.get("cpu_slots") if w else None
+    return n if isinstance(n, int) and n >= 1 else MAX_CPU_SLOTS
+
+
+def window_batch_size(schedules, now):
+    """'batch_size' da janela para o caminho de CPU (BatchedInferencePipeline).
+    Sem o campo, ou <= 1: transcrição sequencial de sempre."""
+    w = current_window(schedules, now)
+    n = w.get("batch_size") if w else None
+    return n if isinstance(n, int) and n > 1 else 1
+
+
+def current_batch_size():
+    from datetime import datetime
+    try:
+        schedules = json.load(open(os.path.join(DATA_DIR, "queue_schedules.json")))
+        return window_batch_size(schedules, datetime.now())
+    except Exception:
+        return 1
 
 
 def gpu_cooldown_active(now_ts=None):
@@ -175,6 +206,7 @@ def gpu_cooldown_active(now_ts=None):
 
 
 SLOT_POLL_SECS = 5
+BATCH_SIZE = 1  # set per job in main() from the schedule window (CPU only)
 # O large-v3 float16 ocupa ~5 GB dos 6 GB da RTX 3050: com menos que isto livre
 # (algo mais usando a GPU), ele cai com CUDA out of memory. Em MiB, como o nvidia-smi.
 MIN_FREE_VRAM_MB = int(os.environ.get("WHISPER_MIN_FREE_VRAM_MB", "4600"))
@@ -189,9 +221,11 @@ def select_model():
     waited = False
     while True:
         gpu_allowed = False
+        max_slots = MAX_CPU_SLOTS
         try:
             schedules = json.load(open(os.path.join(DATA_DIR, "queue_schedules.json")))
             gpu_allowed = window_allows_gpu(schedules, datetime.now())
+            max_slots = window_cpu_slots(schedules, datetime.now())
         except Exception:
             # No config file — safe default: CPU only
             if not waited:
@@ -210,11 +244,11 @@ def select_model():
             print(f"GPU skipped: only {free} MB VRAM free, need {MIN_FREE_VRAM_MB} MB",
                   file=sys.stderr)
             release_gpu_lock()
-        cpu_slot = try_acquire_cpu_slot()
+        cpu_slot = try_acquire_cpu_slot(max_slots)
         if cpu_slot is not None:
             return "large-v3", "cpu", "int8", False, cpu_slot
         if not waited:
-            print(f"GPU unavailable and all {MAX_CPU_SLOTS} CPU slots busy, waiting...",
+            print(f"GPU unavailable and all {max_slots} CPU slots busy, waiting...",
                   file=sys.stderr)
             waited = True
         time.sleep(SLOT_POLL_SECS)
@@ -340,7 +374,14 @@ def run_transcription(model, audio_path, lang, progress_path, model_name,
     write_progress(progress_path, "transcribing", "00:00:00", duration_str,
                    0.0, 0, fmt_time(time.time() - start_time), "?", model_name)
 
-    segments, _info = model.transcribe(audio_path, language=lang, **opts)
+    if BATCH_SIZE > 1 and "/cpu/" in model_name:
+        from faster_whisper import BatchedInferencePipeline
+        # without_timestamps=False keeps per-segment timestamps (batched defaults to one
+        # per VAD chunk); the annotate step depends on them.
+        segments, _info = BatchedInferencePipeline(model).transcribe(
+            audio_path, language=lang, batch_size=BATCH_SIZE, without_timestamps=False, **opts)
+    else:
+        segments, _info = model.transcribe(audio_path, language=lang, **opts)
 
     last_progress_time = 0
     lines = []
@@ -368,6 +409,8 @@ def transcribe(model, audio_path, output_path, progress_path, model_name, durati
     duration_str = fmt_time(duration) if duration else "?"
     start_time = time.time()
 
+    if BATCH_SIZE > 1 and "/cpu/" in model_name:
+        model_name = f"{model_name}/batch{BATCH_SIZE}"
     lines = run_transcription(model, audio_path, detected_lang, progress_path,
                               model_name, duration, duration_str, start_time)
 
@@ -417,6 +460,10 @@ def main():
 
     model_id, device, compute_type, got_gpu, cpu_slot = select_model()
     model_name = f"{model_id}/{device}/{compute_type}"
+    global BATCH_SIZE
+    BATCH_SIZE = current_batch_size() if device == "cpu" else 1
+    if BATCH_SIZE > 1:
+        print(f"CPU batched inference: batch_size={BATCH_SIZE}, cpu_threads={cpu_threads}", file=sys.stderr)
     print(f"Selected model: {model_name}", file=sys.stderr)
 
     write_progress(progress_path, "loading_model", model_name=model_name)

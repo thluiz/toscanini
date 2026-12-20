@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.2.68] — 2026-12-20
+
+### Whisper na CPU: slots e inferência em lote por janela do agendador (versiona o que já rodava em produção)
+
+O `priv/whisper_worker.py` do clone de serviço estava modificado e fora do git desde 2026-11-22, em uso em produção
+(132 transcrições com inferência em lote entre 2026-12-15 e 2026-12-20). Este commit versiona o arquivo exatamente como
+está no host (mesmo SHA-1), sem mudança de comportamento.
+
+- **`cpu_slots` por janela** (`queue_schedules.json`, fila `transcribe`): quantos jobs de CPU podem rodar ao mesmo
+  tempo naquela janela. Sem o campo vale `MAX_CPU_SLOTS` (2), como antes. Com muitos núcleos por job (ex.: 20 de 32), 1
+  slot evita dois jobs de CPU disputando os mesmos núcleos quando a GPU fica indisponível.
+- **`batch_size` por janela**: acima de 1, o caminho de CPU usa o `BatchedInferencePipeline` do faster-whisper com
+  `without_timestamps=False` (mantém o timestamp por segmento, que a anotação usa). Sem o campo, ou ≤ 1, transcrição
+  sequencial de sempre. GPU não muda. O modelo aparece como `large-v3/cpu/int8/batch24` no progresso.
+- `window_allows_gpu/2` passa a usar `current_window/2`, a mesma regra de `Toscanini.Scheduler.window_for/2` (primeira
+  janela que casa com hora e dia).
+- Os dois campos são opcionais: o `set_scheduler_config` grava as janelas como recebe, e o template
+  `priv/queue_schedules.json` segue sem eles. A config de produção usa `batch_size: 24` em todas as janelas e
+  `cpu_slots: 1` nas janelas com GPU (2 na de CPU, das 10h às 21h).
+- O arquivo continua executável (modo 755 no git; no host tinha virado 644 na edição).
+- **`.gitignore`**: `__pycache__/` e `*.pyc`.
+
 ## [0.2.67] — 2026-12-20
 
 ### `consecutive_failures` no `GET /subscriptions`

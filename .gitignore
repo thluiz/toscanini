@@ -45,3 +45,7 @@ data/feeds_config.json
 
 # Local backups of versioned templates (e.g. priv/queue_schedules.json.bak-<ts>)
 priv/*.bak-*
+
+# Python bytecode (priv/whisper_worker.py importado no host)
+__pycache__/
+*.pyc
