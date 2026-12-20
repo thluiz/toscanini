@@ -94,7 +94,8 @@ defmodule ToscaniniWeb.FeedController do
       idle_interval_min: s.idle_interval_min,
       last_published_at: s.last_published_at,
       last_episode_uuid: s.last_episode_uuid,
-      last_checked_at:   s.last_checked_at
+      last_checked_at:   s.last_checked_at,
+      consecutive_failures: s.consecutive_failures
     }
   end
 

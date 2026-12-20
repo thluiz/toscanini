@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.67] — 2026-12-20
+
+### `consecutive_failures` no `GET /subscriptions`
+
+A 0.2.66 dizia que o contador aparecia no `GET /subscriptions`, mas o `FeedController` monta a resposta campo a
+campo (`render_sub/1`) e ele ficou de fora. Agora sai junto com `last_checked_at`, e com isso também no `list_feeds`
+do MCP, que repassa a resposta.
+
 ## [0.2.66] — 2026-12-20
 
 ### Check de feed que falha espera o próximo sweep; aviso só com 3 falhas seguidas do mesmo feed
