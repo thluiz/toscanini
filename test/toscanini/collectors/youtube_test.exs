@@ -222,4 +222,26 @@ defmodule Toscanini.Collectors.YoutubeTest do
       assert data["metadata"]["thumbnail"] == "https://existing/thumb.jpg"
     end
   end
+
+  describe "classify_error/1" do
+    test "verificação anti-robô vira :throttled" do
+      msg =
+        "yt-dlp metadata failed (exit 1): ERROR: [youtube] QspO6QvhCxw: Sign in to confirm you’re not a bot. " <>
+          "This helps protect our community."
+
+      assert Youtube.classify_error({:error, msg}) == {:error, {:throttled, msg}}
+    end
+
+    test "429 vira :throttled" do
+      msg = "yt-dlp download failed (exit 1): ERROR: unable to download video data: HTTP Error 429: Too Many Requests"
+      assert Youtube.classify_error({:error, msg}) == {:error, {:throttled, msg}}
+    end
+
+    test "outros erros passam intactos" do
+      msg = "yt-dlp download failed (exit 1): ERROR: unable to download video data: HTTP Error 403: Forbidden"
+      assert Youtube.classify_error({:error, msg}) == {:error, msg}
+      assert Youtube.classify_error({:error, :enoent}) == {:error, :enoent}
+      assert Youtube.classify_error({:ok, %{"slug" => "x"}}) == {:ok, %{"slug" => "x"}}
+    end
+  end
 end

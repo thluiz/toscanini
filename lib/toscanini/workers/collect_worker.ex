@@ -4,8 +4,10 @@ defmodule Toscanini.Workers.CollectWorker do
   require Logger
   alias Toscanini.{Repo, Pipeline, Pipelines, Pipeline.Dispatcher}
 
-  # Backoff longo para falhas transientes da API PocketCasts ("não encontrado
-  # no feed"): em vez de bloquear o worker com Process.sleep (o que seguraria um
+  # Backoff longo para falhas transientes: a API PocketCasts sem o episódio no
+  # feed ({:transient_feed, msg}) e o YouTube pedindo para diminuir o ritmo
+  # ({:throttled, msg}: verificação anti-robô, 429). Em vez de re-tentar em
+  # segundos, ou bloquear o worker com Process.sleep (o que seguraria um
   # slot da fila :collectors), reagenda um NOVO job com schedule_in. O job actual
   # termina com :ok e liberta o slot na hora; a fila continua a coletar outros
   # episódios. 1ª nova tentativa em 30min, 2ª em 1h, depois falha de vez.
@@ -39,9 +41,10 @@ defmodule Toscanini.Workers.CollectWorker do
 
         :ok
 
-      # Falha transitória conhecida da API PocketCasts: lista de episódios veio
-      # truncada/em cache. Reagenda (30min, depois 1h) sem segurar a fila.
-      {:error, {:transient_feed, msg}} ->
+      # Falha transitória conhecida: lista de episódios do PocketCasts truncada/em
+      # cache, ou YouTube pedindo para diminuir o ritmo. Reagenda (30min, depois
+      # 1h) sem segurar a fila.
+      {:error, {kind, msg}} when kind in [:transient_feed, :throttled] ->
         case Enum.at(@feed_retry_delays, feed_retry) do
           nil ->
             # Esgotou as re-tentativas longas → falha definitiva (notifica).
@@ -50,7 +53,7 @@ defmodule Toscanini.Workers.CollectWorker do
 
           delay ->
             Logger.info(
-              "[CollectWorker] #{pid}: feed transitório, reagendando colecta em #{delay}s (tentativa longa #{feed_retry + 1}/#{length(@feed_retry_delays)})"
+              "[CollectWorker] #{pid}: #{kind}, reagendando colecta em #{delay}s (tentativa longa #{feed_retry + 1}/#{length(@feed_retry_delays)})"
             )
 
             mark_retrying(pipeline, msg)

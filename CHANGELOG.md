@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.64] — 2026-12-20
+
+### YouTube pedindo para diminuir o ritmo: coleta reagendada para 30 min e 1 h, não re-tentada em segundos
+
+Em 2026-12-15 o collect de `QspO6QvhCxw` tomou "Sign in to confirm you're not a bot" e o Oban fez as 3 tentativas em
+41 s (03:00:18, :38, :59), todas contra o mesmo bloqueio, e o pipeline falhou de vez. Horas depois o mesmo vídeo
+baixava sem nada de diferente: o bloqueio era passageiro, e insistir em segundos é o que piora a reputação do IP.
+
+- **`Collectors.Youtube.classify_error/1`** — erro do yt-dlp com a verificação anti-robô (`Sign in to confirm you`)
+  ou 429 (`HTTP Error 429`, `Too Many Requests`) vira `{:error, {:throttled, msg}}`. O resto passa intacto (um 403,
+  por exemplo, já foi quebra estrutural de player client e continua no caminho de sempre).
+- **`CollectWorker`** trata `:throttled` como o `:transient_feed` do Pocket Casts: marca `retrying`, reagenda para
+  30 min e depois 1 h, e só então falha (e avisa).
+- Testes: `classify_error/1` (anti-robô, 429, outros erros intactos).
+
 ## [0.2.63] — 2026-12-20
 
 ### Checks de feed espalhados por origem em vez de todos no minuto 0

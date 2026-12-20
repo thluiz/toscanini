@@ -14,22 +14,38 @@ defmodule Toscanini.Collectors.Youtube do
   def collect(url, outdir \\ nil) do
     outdir = outdir || Application.get_env(:toscanini, :collected_dir)
 
-    with {:ok, info}       <- fetch_metadata(url),
-         {:ok, meta}       <- build_meta(info, url),
-         :ok               <- File.mkdir_p(outdir),
-         {:ok, audio_path} <- download_audio(url, outdir, meta.slug),
-         {:ok, json_path}  <- write_json(outdir, meta) do
-      {:ok, %{
-        "audio"         => audio_path,
-        "json"          => json_path,
-        "slug"          => meta.slug,
-        "title"         => meta.title,
-        "podcast"       => meta.podcast,
-        "duration_secs" => meta.duration_secs,
-        "source_url"    => url
-      }}
-    end
+    result =
+      with {:ok, info}       <- fetch_metadata(url),
+           {:ok, meta}       <- build_meta(info, url),
+           :ok               <- File.mkdir_p(outdir),
+           {:ok, audio_path} <- download_audio(url, outdir, meta.slug),
+           {:ok, json_path}  <- write_json(outdir, meta) do
+        {:ok, %{
+          "audio"         => audio_path,
+          "json"          => json_path,
+          "slug"          => meta.slug,
+          "title"         => meta.title,
+          "podcast"       => meta.podcast,
+          "duration_secs" => meta.duration_secs,
+          "source_url"    => url
+        }}
+      end
+
+    classify_error(result)
   end
+
+  # Respostas do YouTube que pedem para diminuir o ritmo, não para insistir: a
+  # verificação anti-robô e o 429. Viram `{:throttled, msg}`, que o CollectWorker
+  # reagenda para 30 min e depois 1 h, em vez das 3 tentativas seguidas do Oban
+  # (em 2026-12-15 as três caíram em 41 s, todas contra o mesmo bloqueio).
+  @throttle_markers ["Sign in to confirm you", "HTTP Error 429", "Too Many Requests"]
+
+  @doc false
+  def classify_error({:error, msg} = err) when is_binary(msg) do
+    if String.contains?(msg, @throttle_markers), do: {:error, {:throttled, msg}}, else: err
+  end
+
+  def classify_error(other), do: other
 
   # Extensões aceites pelo yt-dlp para `bestaudio` no YouTube. Ordem
   # reflete preferência (webm/Opus é o mais comum).
