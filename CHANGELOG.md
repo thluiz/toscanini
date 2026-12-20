@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.63] — 2026-12-20
+
+### Checks de feed espalhados por origem em vez de todos no minuto 0
+
+O `FeedSweepWorker` enfileirava todos os checks devidos de uma vez, e a fila `:feeds` (concorrência 1) os rodava em
+sequência, sem pausa: às 03:00 de 2026-12-15, 16 feeds do YouTube em 10 s (até 2 GETs cada, com lives) seguidos do
+download de um vídeo novo, que tomou "Sign in to confirm you're not a bot". Nos 10 dias até 2026-12-20, 96 checks de
+feed do YouTube foram descartados, todos no minuto 00, com `youtube feed HTTP 503`, e cada um virou um aviso de
+falha no Telegram.
+
+- **`FeedSweepWorker.stagger/1`** — agrupa os checks devidos por `source` (cada site de terceiro) e espalha cada grupo
+  por 300 s: o i-ésimo sai em `min(i * 30, i * 300 / n)` s, ou seja, por igual na janela, ou a cada 30 s quando são
+  poucos. Dentro do grupo a ordem é por `id`, para o mesmo feed cair no mesmo lugar de uma hora para outra. A janela
+  fica abaixo do `hot_grace_min` (10 min), então um check que sai minutos depois da hora cheia continua devido no
+  sweep seguinte. O check manual (`POST /subscriptions/:id/check`) continua imediato.
+- Testes: lista vazia, janela própria por origem, espaço máximo de 30 s, teto de 300 s com 500 feeds sem colapsar em
+  0, ordem estável.
+
 ## [0.2.62] — 2026-11-27
 
 ### Feeds do YouTube passam a seguir as lives (a gravação entra depois que a live acaba)
