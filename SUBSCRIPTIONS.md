@@ -58,18 +58,23 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | Mamilos | pocketcasts | `8e5629f0-512e-0132-cf87-5f4c86fd3263` | sim | não | tue | 60 | 1440 |
 | mano deyvin | youtube | `UC1VZDEtGNxfQzh7EYcD2frg` | sim | não | mon,tue,wed,thu,fri,sat,sun | 60 | 1440 |
 | Matt Pocock | youtube | `UCswG6FSbgZjbWtdf_hMLaow` | sim | não | mon,wed,thu | 60 | 1440 |
+| Maximilian Schwarzmüller | youtube | `UCNxUdsuH8-kEGIwSD0r8RhQ` | sim | não | nenhum | 60 | 1440 |
 | Medo e Delírio em Brasília | pocketcasts | `888d5760-4c1b-0138-9785-0acc26574db2` | sim | não | thu,sat | 60 | 1440 |
 | MIDCast Política | pocketcasts | `459b62a0-ef36-0135-c25e-7d73a919276a` | sim | não | mon,sun | 60 | 1440 |
 | Mitografias | pocketcasts | `46092170-50de-0136-fa7c-0fe84b59566d` | sim | não | thu | 60 | 1440 |
 | Mo Bitar | youtube | `UCAwT-7B6StW_xzXPku6v7MQ` | sim | não | mon,tue,wed | 60 | 1440 |
 | Modern CTO | pocketcasts | `509a1ca0-c507-0135-9e60-5bb073f92b78` | sim | não | mon,thu | 60 | 1440 |
+| Nada Tá Bom Nunca | pocketcasts | `95b368f0-087d-0137-f265-1d245fc5f9cf` | sim | não | nenhum | 60 | 1440 |
 | Naruhodo | pocketcasts | `3f602eb0-4ae0-0134-ebfa-0d50f522381b` | sim | não | mon | 60 | 1440 |
 | NerdCast | pocketcasts | `7622ef30-3f20-0131-77d1-723c91aeae46` | sim | não | fri | 60 | 1440 |
+| Nick Chapsas | youtube | `UCrkPsvLGln62OMZRO6K-llg` | sim | não | nenhum | 60 | 1440 |
 | Noites Gregas | pocketcasts | `0e44cbe0-0874-0138-9f63-0acc26574db2` | sim | não | fri | 60 | 1440 |
 | NORMOSE | youtube | `UCqBY-VQ2BxHOWnVpuC7swrw` | sim | não | nenhum | 60 | 1440 |
 | Nosso Podcast de Cinema | pocketcasts | `76eb6ca0-9a1f-0139-c12b-0acc26574db2` | sim | não | thu | 60 | 1440 |
 | O Assunto | pocketcasts | `9cc32e40-a9cb-0137-fae6-0acc26574db2` | sim | não | mon,tue,wed,thu,fri | 60 | 1440 |
 | O Princípio da Inquietação | pocketcasts | `871a4f30-26e1-013f-2ec2-0e872f6a2b21` | sim | não | thu | 60 | 1440 |
+| O QUE SEI SOBRE TIGRES E DRAGÕES | youtube | `UCTEWVtPDuqutI0cGMc0XneA` | sim | não | nenhum | 60 | 1440 |
+| Odisseia Filosófica | pocketcasts | `13022ce0-cca5-013d-1ac7-0acc26574db2` | sim | não | nenhum | 60 | 1440 |
 | Olá, Gabs | pocketcasts | `733cbf80-c4fd-013b-f422-0acc26574db2` | sim | não | fri,sat | 60 | 1440 |
 | Petit Journal | pocketcasts | `cafea300-b9d7-0134-10a8-25324e2a541d` | sim | não | mon,tue,wed,thu,fri | 60 | 1440 |
 | Philosophy For Our Times | pocketcasts | `91d0f4a0-585b-0134-cf69-7b84bf375f4c` | sim | não | tue | 60 | 1440 |
@@ -77,8 +82,12 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | Pivot to AI | pocketcasts | `240b29d0-084d-013e-0d67-0269e71698d3` | sim | não | mon,tue,wed,thu,fri | 60 | 1440 |
 | Podcast MdM – Melhores do Mundo | pocketcasts | `1a2604f0-4c89-012f-0b3e-525400c11844` | sim | não | fri | 60 | 1440 |
 | Podcast Tecnopolítica | pocketcasts | `103c3210-e6de-0136-3249-08b04944ede4` | sim | não | tue,wed,thu | 60 | 1440 |
+| Podcasts do Dragões de Garagem | pocketcasts | `06120e50-92a3-0130-1089-723c91aeae46` | sim | não | tue | 60 | 1440 |
+| Posso te mostrar? | youtube | `UCU03qz9sM6gcaWShtv6RRtA` | sim | não | nenhum | 60 | 1440 |
 | RapaduraCast - Podcast de Cinema e Streaming | pocketcasts | `08d366d0-296b-012e-07b0-00163e1b201c` | sim | não | fri,sat | 60 | 1440 |
+| Refactoring Podcast | pocketcasts | `bbde5a30-97fd-013c-9592-0e76ec147af9` | sim | não | fri | 60 | 1440 |
 | REWORK | pocketcasts | `d8d4ae20-58e7-0135-902c-63f4b61a9224` | sim | não | wed | 60 | 1440 |
+| Ryan Peterman | youtube | `UCzB7YGrrxDC_POenf86H3_Q` | sim | não | nenhum | 60 | 1440 |
 | Rádio Companhia | pocketcasts | `42739080-7f41-0134-904b-3327a14bcdba` | sim | não | wed | 60 | 1440 |
 | Scott & Mark Learn To... | pocketcasts | `ef796ea0-6892-013d-aba9-0affd8d03709` | sim | não | wed | 60 | 1440 |
 | Silicon Valley Girl: AI, Tech and Career Growth | pocketcasts | `d3ebe030-29f4-013e-1bdc-0acc26574db2` | sim | não | tue,fri | 60 | 1440 |
