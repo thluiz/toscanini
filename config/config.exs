@@ -39,7 +39,13 @@ config :toscanini, Oban,
        {"0 * * * *", Toscanini.Workers.FeedSweepWorker},
        {"30 4 * * *", Toscanini.Workers.RetentionSweepWorker},
        {"* * * * *", Toscanini.Workers.TranscribeFeedWorker}
-     ]}
+     ]},
+    # Apaga jobs terminados (completed, cancelled, discarded) com mais de 15 dias,
+    # até 10_000 por passada, a cada 30 s (padrões do Oban). Jobs na fila ou rodando
+    # não são tocados. O histórico de cada episódio fica em `pipelines`. O único leitor
+    # de jobs concluídos é TranscribeFeeder.last_served/0: uma lane sem registro vira
+    # -1 no pick, ou seja, "atendida há muito tempo", que é o que ela seria mesmo.
+    {Oban.Plugins.Pruner, max_age: 15 * 24 * 60 * 60}
   ]
 
 config :logger, :default_formatter,

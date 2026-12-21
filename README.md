@@ -219,11 +219,11 @@ SQLite at `data/orchestrator.db`. Key tables:
 - **batches** — `id, total, done, failed, status`
 - **batch_items** — `batch_id, position, url, status, pipeline_id, error`
 - **feed_subscriptions** — podcast feed subscriptions and their check schedule (configuration, not transactional)
-- **oban_jobs** — Oban's job queue (managed by Oban)
+- **oban_jobs** — Oban's job queue (managed by Oban). Finished jobs (completed, cancelled, discarded) are deleted after 15 days by `Oban.Plugins.Pruner`
 
 ## Backup and restore
 
-The database is **not backed up**. `data/` is untracked and `oban_jobs` (millions of rows, most of the ~2 GB) is transactional, so losing it only drops in-flight episodes.
+The database is **not backed up**. `data/` is untracked and `oban_jobs` is transactional (pruned after 15 days), so losing it only drops in-flight episodes.
 
 The one table that is configuration is `feed_subscriptions`. Its settings are mirrored in [`SUBSCRIPTIONS.md`](SUBSCRIPTIONS.md) (title, `feed_ref`, `active`, `auto_annotate`, `check_days`, intervals, `lives`). The last-seen-episode watermark is left out on purpose.
 

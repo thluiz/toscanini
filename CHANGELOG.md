@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.71] — 2026-12-21
+
+### Jobs terminados saem da `oban_jobs` depois de 15 dias (`Oban.Plugins.Pruner`)
+
+O Oban estava sem o Pruner, então nenhum job terminado era apagado: em 2026-12-20 a `oban_jobs` tinha 5,2 milhões de
+linhas desde 2026-03-01 (5.235.552 completed, 2.544 discarded, 1.469 cancelled), a maior parte dos ~2 GB do
+`data/orchestrator.db`.
+
+- **`{Oban.Plugins.Pruner, max_age: 15 dias}`** nos plugins, com os padrões do Oban para o resto (até 10.000 jobs por
+  passada, a cada 30 s). Só jobs `completed`, `cancelled` e `discarded`; na fila ou rodando não são tocados. O acúmulo
+  atual sai aos poucos depois do deploy (cerca de 520 passadas, algumas horas).
+- O arquivo do banco só encolhe com `VACUUM`, com o serviço parado, depois que o acúmulo tiver saído.
+- Conferido quem lê jobs terminados: só `TranscribeFeeder.last_served/0`. Uma lane sem registro vira `-1` no `pick/3`,
+  ou seja, a mais antiga, que é o que ela seria com o registro. `Status`, `ObanRescue` e o portão da fila só olham jobs
+  na fila ou rodando, e o histórico de cada episódio fica em `pipelines`.
+
 ## [0.2.70] — 2026-12-21
 
 ### Job que esgota as tentativas fecha o pipeline (não fica mais `running` para sempre)
