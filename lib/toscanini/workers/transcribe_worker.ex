@@ -82,8 +82,10 @@ defmodule Toscanini.Workers.TranscribeWorker do
             {:ok, transcript} ->
               word_count = transcript |> String.split() |> length()
 
+              # Áudio sem fala (música, vídeo só de imagem) dá o mesmo resultado
+              # em toda tentativa: falha o pipeline na hora em vez de re-tentar.
               if word_count < 50 do
-                {:error, "Insufficient transcription: #{word_count} words (minimum: 50)"}
+                reject(pipeline, "Insufficient transcription: #{word_count} words (minimum: 50)", "transcrição sem fala")
               else
                 case TranscriptCheck.check(transcript, duration_secs) do
                   :ok ->

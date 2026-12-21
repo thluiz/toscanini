@@ -18,6 +18,7 @@ defmodule Toscanini.ObanNotifier do
 
   # Job descartado (esgotou tentativas)
   def handle_event([:oban, :job, :stop], _measurements, %{state: :discard, job: job}, _config) do
+    safe_close_pipeline(job, last_error_text(job))
     notify_failure(job, "descartado (esgotou tentativas)")
     check_batch_on_failure(job)
   end
@@ -28,6 +29,7 @@ defmodule Toscanini.ObanNotifier do
   def handle_event([:oban, :job, :exception], _measurements, %{job: job, reason: reason}, _config) do
     if last_attempt?(job) do
       error_text = Exception.format(:error, reason) |> String.slice(0, 400)
+      safe_close_pipeline(job, error_text)
       notify_failure(job, "excepção: #{error_text}")
       check_batch_on_failure(job)
     end
@@ -37,6 +39,50 @@ defmodule Toscanini.ObanNotifier do
 
   @doc false
   def last_attempt?(%{attempt: attempt, max_attempts: max}), do: attempt >= max
+
+  @open_statuses ~w(running retrying)
+
+  @doc """
+  Fecha como `failed` o pipeline de um job que esgotou as tentativas.
+
+  O Oban descarta o job, mas o pipeline é outro registro: sem isto ele ficava
+  `running` para sempre na etapa do job (caso real: 61fc8f59, 2026-12-04, o
+  TranscribeWorker devolveu `{:error, _}` três vezes e o pipeline ficou como
+  transcribe "em processo" no `/status` por duas semanas). Só mexe em pipeline
+  ainda aberto (`running`/`retrying`): se o worker já chamou `Pipeline.fail/2`,
+  se o pipeline estacionou ou terminou, não faz nada. O lote continua sendo
+  avançado por `check_batch_on_failure/1`, como antes.
+  """
+  def close_pipeline(job, error_text) do
+    with pipeline_id when is_binary(pipeline_id) <- Map.get(job.args, "pipeline_id"),
+         %Pipeline{status: status} = pipeline when status in @open_statuses <-
+           Repo.get(Pipeline, pipeline_id) do
+      worker = job.worker |> to_string() |> String.split(".") |> List.last()
+
+      reason =
+        "#{worker}: #{error_text} (job #{job.id} esgotou #{job.attempt}/#{job.max_attempts} tentativas)"
+
+      pipeline |> Pipeline.changeset(%{status: "failed", error: reason}) |> Repo.update!()
+      :closed
+    else
+      _ -> :noop
+    end
+  end
+
+  # Handler de telemetria que levanta exceção é desligado pelo :telemetry, e
+  # com ele iriam os avisos de falha: o fechamento nunca pode derrubá-lo.
+  defp safe_close_pipeline(job, error_text) do
+    close_pipeline(job, error_text)
+  rescue
+    e -> Logger.warning("ObanNotifier: falha ao fechar pipeline do job #{job.id}: #{Exception.message(e)}")
+  end
+
+  defp last_error_text(job) do
+    case List.last(job.errors) do
+      nil -> "(sem detalhes)"
+      err -> Map.get(err, "error", inspect(err)) |> String.slice(0, 400)
+    end
+  end
 
   defp notify_failure(job, reason_label) do
     last_error =

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.70] — 2026-12-21
+
+### Job que esgota as tentativas fecha o pipeline (não fica mais `running` para sempre)
+
+Quando um worker devolvia `{:error, _}` nas 3 tentativas, o Oban descartava o job e o `ObanNotifier` avisava no
+Telegram, mas o pipeline continuava `running` na etapa do job. Caso real: `61fc8f59` (vídeo do YouTube sem fala,
+2026-12-04) ficou duas semanas como transcribe "em processo" no `/status`, sem job nenhum por trás; foi fechado à mão
+em 2026-12-19.
+
+- **`ObanNotifier.close_pipeline/2`**: na última tentativa que falha (evento `:exception` da última tentativa ou
+  `:stop` com `state: :discard`), marca o pipeline como `failed`, com o worker, o erro e `job N esgotou 3/3
+  tentativas` em `error`. Só mexe em pipeline ainda aberto (`running`/`retrying`): se o worker já chamou
+  `Pipeline.fail/2`, ou se o pipeline estacionou ou terminou, não faz nada. O lote segue sendo avançado por
+  `check_batch_on_failure/1`, como antes. Vale para todos os workers de pipeline.
+- A chamada fica dentro de `rescue`: handler de telemetria que levanta exceção é desligado pelo `:telemetry`, e com
+  ele iriam os avisos de falha.
+- **`TranscribeWorker`**: transcrição com menos de 50 palavras (áudio sem fala) passa por `reject/3`, que falha o
+  pipeline na hora e avisa ("transcrição sem fala"), em vez de re-tentar duas vezes um resultado que não muda.
+
 ## [0.2.69] — 2026-12-20
 
 ### `SUBSCRIPTIONS.md` vai para o git sozinho, a partir de um clone só dele
