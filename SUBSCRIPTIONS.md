@@ -59,6 +59,7 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | Lenny's Podcast: Product \| Career \| Growth | pocketcasts | `aff3edd0-c8a4-013a-d954-0acc26574db2` | sim | não | sun | 60 | 1440 | não |
 | Mamilos | pocketcasts | `8e5629f0-512e-0132-cf87-5f4c86fd3263` | sim | não | tue | 60 | 1440 | não |
 | mano deyvin | youtube | `UC1VZDEtGNxfQzh7EYcD2frg` | sim | não | mon,tue,wed,thu,fri,sat,sun | 60 | 1440 | não |
+| matheus sodré / lan house | youtube | `UC_fz7iwnph_idkn_1lQ_fQQ` | sim | não | nenhum | 60 | 1440 | sim |
 | Matt Pocock | youtube | `UCswG6FSbgZjbWtdf_hMLaow` | sim | não | mon,wed,thu | 60 | 1440 | não |
 | Maximilian Schwarzmüller | youtube | `UCNxUdsuH8-kEGIwSD0r8RhQ` | sim | não | nenhum | 60 | 1440 | não |
 | Medo e Delírio em Brasília | pocketcasts | `888d5760-4c1b-0138-9785-0acc26574db2` | sim | não | thu,sat | 60 | 1440 | não |
