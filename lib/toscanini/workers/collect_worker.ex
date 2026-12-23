@@ -2,7 +2,8 @@ defmodule Toscanini.Workers.CollectWorker do
   use Oban.Worker, queue: :collectors, max_attempts: 3
 
   require Logger
-  alias Toscanini.{Repo, Pipeline, Pipelines, Pipeline.Dispatcher}
+  alias Toscanini.{Repo, Pipeline, Pipelines, Pipeline.Dispatcher, EpisodeSlug}
+  alias Toscanini.Clients.GossipGate
 
   # Backoff longo para falhas transientes: a API PocketCasts sem o episódio no
   # feed ({:transient_feed, msg}) e o YouTube pedindo para diminuir o ritmo
@@ -20,25 +21,23 @@ defmodule Toscanini.Workers.CollectWorker do
     params     = Pipeline.get_params(pipeline)
     feed_retry = Map.get(args, "feed_retry", 0)
 
-    case collector.collect(params["url"]) do
-      {:ok, result} ->
-        Pipeline.save_result(pipeline, "collect", result)
+    # O slug é reservado ANTES do download: numa colisão nada do outro episódio é
+    # sobrescrito, e uma duplicata não baixa o áudio de novo.
+    result =
+      with {:ok, meta} <- collector.metadata(params["url"]),
+           {:ok, info} <- claim_slug(meta, pipeline, params) do
+        save_slug(pipeline, info, meta)
+        collector.collect(%{meta | slug: info["slug"]}, params["url"])
+      end
 
-        slug  = result["slug"]
-        force = params["force_retranscribe"] == true
+    case result do
+      {:ok, collected} ->
+        Pipeline |> Repo.get!(pid) |> Pipeline.save_result("collect", collected)
+        Dispatcher.advance(pid)
+        :ok
 
-        if not force and slug != nil and slug != "" do
-          case Pipeline.find_duplicate_by_slug(slug, pid) do
-            nil ->
-              Dispatcher.advance(pid)
-
-            existing_id ->
-              Pipeline.mark_duplicate(pipeline, existing_id)
-          end
-        else
-          Dispatcher.advance(pid)
-        end
-
+      {:duplicate, slug, existing_id} ->
+        Pipeline.mark_duplicate(pipeline, existing_id, slug)
         :ok
 
       # Falha transitória conhecida: lista de episódios do PocketCasts truncada/em
@@ -84,6 +83,46 @@ defmodule Toscanini.Workers.CollectWorker do
 
         {:error, reason}
     end
+  end
+
+  defp claim_slug(meta, pipeline, params) do
+    EpisodeSlug.claim(meta, pipeline.id,
+      slug: params["slug"],
+      force: params["force_retranscribe"] == true
+    )
+  end
+
+  # Grava o slug e, na primeira vez que ele sai diferente do pedido, avisa no Telegram.
+  # É o único aviso de quem envia e não consulta depois (scripts, assinaturas).
+  defp save_slug(pipeline, info, meta) do
+    notified? = get_in(Pipeline.get_results(pipeline), ["slug", "notified"]) == true
+    notify? = info["slug_adjusted"] and not notified?
+
+    Pipeline.save_result(pipeline, "slug", Map.put(info, "notified", notified? or notify?))
+    if notify?, do: GossipGate.send(slug_message(info, meta), "HTML")
+    :ok
+  end
+
+  @doc false
+  def slug_message(info, meta) do
+    """
+    <b>ℹ️ Toscanini — slug trocado</b>
+
+    <b>Episódio:</b> #{html_escape(meta.title)}
+    <b>Slug:</b> <code>#{info["slug"]}</code>
+    <b>Motivo:</b> <code>#{info["slug_wanted"]}</code> já é de outro episódio (<code>#{html_escape(info["slug_conflict_with"])}</code>)
+
+    O episódio segue em processamento.
+    """
+    |> String.trim()
+  end
+
+  defp html_escape(str) do
+    str
+    |> to_string()
+    |> String.replace("&", "&amp;")
+    |> String.replace("<", "&lt;")
+    |> String.replace(">", "&gt;")
   end
 
   # Marca o pipeline como "retrying" enquanto espera a re-tentativa longa, para

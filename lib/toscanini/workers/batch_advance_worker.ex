@@ -60,6 +60,17 @@ defmodule Toscanini.Workers.BatchAdvanceWorker do
     Dispatcher.advance(pipeline_id)
   end
 
+  # Duplicata conta como concluída, mas não foi publicada agora: o resumo diz quais são.
+  defp duplicates_section(batch) do
+    items = Batches.get_batch_items(batch.id)
+    slugs = Batches.slug_fields(items)
+
+    case Enum.filter(items, &(get_in(slugs, [&1.pipeline_id, :outcome]) == "duplicate")) do
+      [] -> ""
+      dups -> "\n\n<b>Já existiam (não reprocessados):</b>\n" <> Enum.map_join(dups, "\n", &"• pos #{&1.position}: #{&1.url}")
+    end
+  end
+
   defp send_summary(batch) do
     failed_items =
       Batches.get_batch_items(batch.id)
@@ -67,9 +78,9 @@ defmodule Toscanini.Workers.BatchAdvanceWorker do
 
     header =
       if batch.failed == 0 do
-        "✅ <b>Batch concluído</b> — #{batch.done}/#{batch.total} episódios publicados"
+        "✅ <b>Batch concluído</b> — #{batch.done}/#{batch.total} episódios concluídos"
       else
-        "⚠️ <b>Batch concluído com erros</b> — #{batch.done} publicados, #{batch.failed} falhas (batch #{batch.id})"
+        "⚠️ <b>Batch concluído com erros</b> — #{batch.done} concluídos, #{batch.failed} falhas (batch #{batch.id})"
       end
 
     failed_section =
@@ -85,6 +96,6 @@ defmodule Toscanini.Workers.BatchAdvanceWorker do
         "\n\n<b>URLs com falha (para reprocessar):</b>\n#{items_text}"
       end
 
-    GossipGate.send(header <> failed_section, "HTML")
+    GossipGate.send(header <> duplicates_section(batch) <> failed_section, "HTML")
   end
 end

@@ -38,10 +38,11 @@ defmodule ToscaniniWeb.BatchController do
   def show(conn, %{"id" => id}) do
     batch = Batches.get_batch!(id)
     items = Batches.get_batch_items(id)
+    slugs = Batches.slug_fields(items)
 
     items_json =
       Enum.map(items, fn i ->
-        %{
+        Map.merge(Map.get(slugs, i.pipeline_id, %{}), %{
           position:     i.position,
           url:          i.url,
           status:       i.status,
@@ -49,7 +50,7 @@ defmodule ToscaniniWeb.BatchController do
           error:        i.error,
           started_at:   i.started_at,
           completed_at: i.completed_at
-        }
+        })
       end)
 
     json(conn, %{

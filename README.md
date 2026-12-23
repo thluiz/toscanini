@@ -63,7 +63,14 @@ curl -X POST http://localhost:8080/api/orchestrator/jobs \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://pca.st/episode/..."}'
 # → 202 {"job_id":"...","status":"queued"}
-# → 200 {"duplicate":true,...} if already processed
+# → 202 also brings "slug", "slug_adjusted" and "slug_conflict_with": if the default slug belongs
+#   to another episode, this one gets a different slug and is processed anyway.
+#   "slug_pending":true = metadata took over 10 s; the slug shows up in GET /jobs/:id
+# → 200 {"duplicate":true,...} if this same episode is already processed or in progress
+
+# Choose the slug (a-z, 0-9, single hyphens, max 80)
+#   -d '{"url":"...","slug":"my-episode-pt2"}'
+# → 409 {"error":"slug_conflict","suggested_slug":"..."} if taken (no job created); 422 if invalid
 
 # Submit a batch
 curl -X POST http://localhost:8080/api/orchestrator/batch \

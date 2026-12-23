@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.2.72] — 2026-12-23
+
+### Slug com um dono só: colisão não descarta mais o episódio, e quem enviou fica sabendo
+
+O slug é o título cortado em 80 caracteres, então as partes 1 e 2 de um título longo ficavam com o mesmo. A segunda
+era marcada como duplicada (`done`), sem ser publicada e sem aviso; num lote, virava `failed` sem erro. Caso real:
+Kung Fu Conversations #108 pt2 (`96e9fed4`, 2026-06-12). A coleta ainda baixava o áudio e gravava o JSON por cima dos
+da parte 1 antes de procurar a duplicata.
+
+- **`Toscanini.EpisodeSlug`** e tabela **`episode_slugs`** (única por slug e por episódio): o slug é reservado antes do
+  download. Ocupado por outro episódio, tenta o que preserva o fim do título (`...-ep-108-interview-41-pt2`) e, por
+  último, o que leva o começo do UUID. Slugs já publicados não mudam: os anteriores à tabela são achados em `pipelines`,
+  com a identidade tirada do JSON publicado.
+- **Duplicata é o mesmo episódio (UUID)**, não o mesmo slug: `done` com `outcome: "duplicate"` e `duplicate_of`, sem
+  baixar o áudio. No lote conta como concluída, e o resumo no Telegram diz quais foram.
+- **`POST /jobs`** consulta os metadados (até 10 s) e responde com `slug`, `slug_adjusted` e `slug_conflict_with`.
+  Aceita `slug` proposto: ocupado dá `409` com `suggested_slug` e nenhum job criado; inválido dá `422`. Sem metadados a
+  tempo, o job entra com `slug_pending: true`. Episódio descartado por slug antes desta versão pode ser reenviado.
+- **`GET /jobs/:id`, `/batch/:id` e `/pipelines/find`** trazem os mesmos campos, mais `outcome`.
+- **Telegram** avisa toda troca de slug, também em lotes e assinaturas.
+- **MCP**: `slug` no `submit_job`; `wait_job`/`wait_batch` reconhecem `done` (só conheciam `completed`, que o Toscanini
+  não usa, e esperavam até o timeout).
+- **Deploy**: precisa de `mix ecto.migrate` e restart do `toscanini` e do `toscanini-mcp`.
+
 ## [0.2.71] — 2026-12-21
 
 ### Jobs terminados saem da `oban_jobs` depois de 15 dias (`Oban.Plugins.Pruner`)

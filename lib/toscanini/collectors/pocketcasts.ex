@@ -10,11 +10,14 @@ defmodule Toscanini.Collectors.Pocketcasts do
   @inline_feed_attempts 3
   @inline_feed_backoff_ms 2000
 
-  def collect(url, outdir \\ nil) do
+  @doc "Metadados do episódio (título, uuid, áudio...), sem baixar nada."
+  def metadata(url), do: fetch_metadata(url)
+
+  @doc "Baixa o áudio e grava o JSON com o `meta.slug` já reservado (`Toscanini.EpisodeSlug`)."
+  def collect(meta, url, outdir \\ nil) do
     outdir = outdir || Application.get_env(:toscanini, :collected_dir)
 
-    with {:ok, meta}      <- fetch_metadata(url),
-         {:ok, mp3_path}  <- download_audio(meta.audio_url, outdir, meta.slug),
+    with {:ok, mp3_path}  <- download_audio(meta.audio_url, outdir, meta.slug),
          meta             = with_measured_duration(meta, mp3_path),
          {:ok, json_path} <- write_json(outdir, meta) do
       {:ok, %{
@@ -265,14 +268,7 @@ defmodule Toscanini.Collectors.Pocketcasts do
     author    = ep["author"] || podcast_info.author
     podcast   = ep["podcastTitle"] || podcast_info.title
 
-    slug =
-      title
-      |> String.downcase()
-      |> String.normalize(:nfd)
-      |> String.replace(~r/[^a-z0-9 ]+/, "")
-      |> String.replace(~r/\s+/, "-")
-      |> String.trim("-")
-      |> String.slice(0, 80)
+    slug = Toscanini.EpisodeSlug.default(title)
 
     meta = %{
       title:            title,
@@ -333,6 +329,11 @@ defmodule Toscanini.Collectors.Pocketcasts do
           end
         _ -> %{}
       end
+
+    # JSON de outro episódio (coletas anteriores à 0.2.72 gravavam por cima numa
+    # colisão de slug): não herdar a transcrição nem o resumo dele.
+    existing =
+      if get_in(existing, ["metadata", "uuid"]) in [nil, meta.uuid], do: existing, else: %{}
 
     # Campos frescos da API — nil significa "não disponível": preservar existente
     fresh_metadata = %{

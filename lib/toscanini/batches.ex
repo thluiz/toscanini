@@ -86,6 +86,15 @@ defmodule Toscanini.Batches do
     |> Repo.all()
   end
 
+  @doc "Slug e desfecho (`EpisodeSlug.public_fields/1`) de cada item já iniciado, por pipeline."
+  def slug_fields(items) do
+    ids = for %{pipeline_id: id} when is_binary(id) <- items, do: id
+
+    from(p in Pipeline, where: p.id in ^ids)
+    |> Repo.all()
+    |> Map.new(&{&1.id, Toscanini.EpisodeSlug.public_fields(&1)})
+  end
+
   def get_item!(id), do: Repo.get!(BatchItem, id)
 
   def get_item_by_pipeline(pipeline_id) do

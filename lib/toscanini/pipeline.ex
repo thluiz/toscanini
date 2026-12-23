@@ -118,13 +118,14 @@ defmodule Toscanini.Pipeline do
   end
 
   @doc """
-  Marca pipeline como duplicado — status done, current_step done,
-  com nota de duplicação nos results.
+  Marca pipeline como duplicado (mesmo episódio de outro pipeline): status done,
+  current_step done, com nota de duplicação nos results.
   """
-  def mark_duplicate(pipeline, original_pipeline_id) do
+  def mark_duplicate(pipeline, original_pipeline_id, slug) do
     results = get_results(pipeline)
               |> Map.put("duplicate_of", original_pipeline_id)
-              |> Map.put("skipped_reason", "duplicate_slug")
+              |> Map.put("skipped_reason", "duplicate_episode")
+              |> Map.put("slug", %{"slug" => slug, "slug_adjusted" => false})
 
     pipeline
     |> changeset(%{
@@ -142,7 +143,7 @@ defmodule Toscanini.Pipeline do
         Toscanini.Workers.BatchAdvanceWorker.new(%{
           "batch_id"      => batch_id,
           "batch_item_id" => item_id,
-          "result"        => "done"
+          "result"        => "ok"
         })
         |> Oban.insert!()
     end

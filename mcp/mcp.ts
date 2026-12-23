@@ -52,13 +52,22 @@ const TOOLS = [
     description:
       "Submit a podcast episode job to Toscanini for processing. " +
       "The job will go through: collect → transcribe → summarize → enrich_tags → publish → notify. " +
-      "Returns a job ID that can be used to track progress with get_job or wait_job.",
+      "Returns a job ID that can be used to track progress with get_job or wait_job, and the episode slug. " +
+      "If the default slug belongs to another episode, the job still runs under a different slug: slug_adjusted=true and " +
+      "slug_conflict_with say so (slug_pending=true: not known yet, see get_job). duplicate=true means this same episode " +
+      "is already processed or in progress, and job_id is that job.",
     inputSchema: {
       type: "object",
       properties: {
         url: {
           type: "string",
           description: "Podcast episode URL (PocketCasts share URL or direct audio URL)",
+        },
+        slug: {
+          type: "string",
+          description:
+            "Optional slug for the episode (a-z, 0-9, single hyphens, max 80). If it is taken, the call fails with " +
+            "409 slug_conflict and a suggested_slug, and no job is created.",
         },
         collector: {
           type: "string",
@@ -87,7 +96,8 @@ const TOOLS = [
     name: "submit_batch",
     description:
       "Submit multiple podcast episode URLs as a batch job to Toscanini. " +
-      "Returns a batch ID for tracking progress with get_batch or wait_batch.",
+      "Returns a batch ID for tracking progress with get_batch or wait_batch. " +
+      "Slug collisions never drop an episode: each item in get_batch reports slug, slug_adjusted and outcome.",
     inputSchema: {
       type: "object",
       properties: {
@@ -116,8 +126,9 @@ const TOOLS = [
     name: "get_job",
     description:
       "Get the current status and results of a Toscanini job. " +
-      "Status can be: pending, running, completed, failed. " +
-      "When completed, returns the full episode data including transcript and summary.",
+      "Status can be: queued, running, retrying, parked, done, failed. " +
+      "When done, outcome tells processed from duplicate (same episode, see duplicate_of); slug_adjusted=true means the " +
+      "default slug belonged to another episode. When done, returns the full episode data including transcript and summary.",
     inputSchema: {
       type: "object",
       properties: {
@@ -616,7 +627,8 @@ async function toscaniniDelete(baseUrl: string, path: string): Promise<unknown> 
 }
 
 function isTerminal(status: string): boolean {
-  return status === "completed" || status === "failed" || status === "error";
+  // Toscanini ends a job or batch as "done" or "failed"; "parked" waits for someone to act.
+  return ["done", "failed", "parked", "completed", "error"].includes(status);
 }
 
 async function pollUntilDone(
@@ -676,6 +688,7 @@ async function dispatch(
         if (toolName === "submit_job") {
           if (!args.url) return err(id, -32602, "Missing required arg: url");
           const body: Record<string, unknown> = { url: args.url };
+          if (args.slug) body.slug = args.slug;
           if (args.collector) body.collector = args.collector;
           if (args.force_retranscribe !== undefined) body.force_retranscribe = args.force_retranscribe;
           if (args.accept_duration_mismatch !== undefined) body.accept_duration_mismatch = args.accept_duration_mismatch;

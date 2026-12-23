@@ -11,13 +11,18 @@ defmodule Toscanini.Collectors.Youtube do
 
   @print_fields ~w[id title channel channel_id channel_url uploader timestamp upload_date duration description categories tags webpage_url thumbnail language]
 
-  def collect(url, outdir \\ nil) do
+  @doc "Metadados do vídeo, sem baixar o áudio."
+  def metadata(url) do
+    with({:ok, info} <- fetch_metadata(url), do: build_meta(info, url))
+    |> classify_error()
+  end
+
+  @doc "Baixa o áudio e grava o JSON com o `meta.slug` já reservado (`Toscanini.EpisodeSlug`)."
+  def collect(meta, url, outdir \\ nil) do
     outdir = outdir || Application.get_env(:toscanini, :collected_dir)
 
     result =
-      with {:ok, info}       <- fetch_metadata(url),
-           {:ok, meta}       <- build_meta(info, url),
-           :ok               <- File.mkdir_p(outdir),
+      with :ok               <- File.mkdir_p(outdir),
            {:ok, audio_path} <- download_audio(url, outdir, meta.slug),
            {:ok, json_path}  <- write_json(outdir, meta) do
         {:ok, %{
@@ -112,14 +117,7 @@ defmodule Toscanini.Collectors.Youtube do
       |> String.replace(~r/[\r\n]+/, " ")
       |> String.trim()
 
-    slug =
-      title
-      |> String.downcase()
-      |> String.normalize(:nfd)
-      |> String.replace(~r/[^a-z0-9 ]+/, "")
-      |> String.replace(~r/\s+/, "-")
-      |> String.trim("-")
-      |> String.slice(0, 80)
+    slug = Toscanini.EpisodeSlug.default(title)
 
     if slug == "" do
       {:error, "slug vazio para vídeo: #{source_url}"}

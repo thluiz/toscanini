@@ -4,5 +4,8 @@ defmodule Toscanini.Pipelines do
     "youtube"     => Toscanini.Collectors.Youtube
   }
 
-  def collector(name), do: Map.get(@collectors, name)
+  # `config :toscanini, :collectors` troca coletores nos testes (sem rede).
+  def collector(name) do
+    :toscanini |> Application.get_env(:collectors, %{}) |> Map.get(name, Map.get(@collectors, name))
+  end
 end
