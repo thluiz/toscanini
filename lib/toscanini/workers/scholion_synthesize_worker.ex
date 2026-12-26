@@ -8,13 +8,14 @@ defmodule Toscanini.Workers.ScholionSynthesizeWorker do
   - verdict == red → re-serializa com `draft: true` e segue mesmo assim: a nota
     fica versionada em content/notes/, mas o Hugo não a publica (draft).
   - `authorship.verified == false` (sem fonte verificável para a atribuição) →
-    também `draft: true`, com o que a pesquisa encontrou, para revisão.
+    também `draft: true`, com o que a pesquisa encontrou, para revisão. Não vale
+    para foto de livro (`POST /publish/book-photo`): a foto é a fonte.
   """
   use Oban.Worker, queue: :default, max_attempts: 3
 
   alias Toscanini.{Repo, Pipeline, Pipeline.Dispatcher}
   alias Toscanini.Clients.VoxIntelligence
-  alias Toscanini.Scholion.Note
+  alias Toscanini.Scholion.{BookPhoto, Note}
 
   @impl Oban.Worker
   def perform(%{args: %{"pipeline_id" => pid}}) do
@@ -32,7 +33,7 @@ defmodule Toscanini.Workers.ScholionSynthesizeWorker do
     case VoxIntelligence.synthesize_quote(synth_input,
            session_id: VoxIntelligence.pipeline_session(pid)) do
       {:ok, fields} ->
-        handle_result(pipeline, pid, fields, input["date"])
+        handle_result(pipeline, pid, with_photo(fields, input), input)
 
       {:error, reason} ->
         # Transitório (LLM/rede) — deixa o Oban retentar.
@@ -40,7 +41,13 @@ defmodule Toscanini.Workers.ScholionSynthesizeWorker do
     end
   end
 
-  defp handle_result(pipeline, pid, fields, date) do
+  defp with_photo(fields, %{"photo" => %{"ext" => ext}, "book" => book}),
+    do: BookPhoto.apply_to(fields, book, ext)
+
+  defp with_photo(fields, _input), do: fields
+
+  defp handle_result(pipeline, pid, fields, input) do
+    date       = input["date"]
     slug       = fields["slug"]
     title      = fields["title"] || slug
     authorship = fields["authorship"] || %{}
@@ -57,7 +64,7 @@ defmodule Toscanini.Workers.ScholionSynthesizeWorker do
       end
 
     verdict = audit["verdict"]
-    reason = draft_reason(verdict, authorship)
+    reason = draft_reason(verdict, authorship, photo?: is_map(input["photo"]))
     is_draft = reason != nil
 
     # Red ou autoria sem fonte → re-serializa com draft: true (nota fica fora do ar).
@@ -83,9 +90,14 @@ defmodule Toscanini.Workers.ScholionSynthesizeWorker do
   @doc """
   Por que a nota vai como rascunho, ou `nil` se publica: `"audit_red"` (portão
   de voz) ou `"unverified"` (o preset não achou fonte verificável para a
-  atribuição: `authorship.verified == false`).
+  atribuição: `authorship.verified == false`). Com `photo?: true` a foto da
+  página é a fonte, e só o portão de voz segura a nota.
   """
-  def draft_reason("red", _authorship), do: "audit_red"
-  def draft_reason(_verdict, %{"verified" => false}), do: "unverified"
-  def draft_reason(_verdict, _authorship), do: nil
+  def draft_reason(verdict, authorship, opts \\ [])
+  def draft_reason("red", _authorship, _opts), do: "audit_red"
+
+  def draft_reason(_verdict, %{"verified" => false}, opts),
+    do: if(opts[:photo?], do: nil, else: "unverified")
+
+  def draft_reason(_verdict, _authorship, _opts), do: nil
 end

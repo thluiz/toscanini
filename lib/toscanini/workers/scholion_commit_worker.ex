@@ -16,11 +16,14 @@ defmodule Toscanini.Workers.ScholionCommitWorker do
     dest = results["scholion_write"]["dest"]
     title = get_in(results, ["scholion_synthesize", "title"]) || "nota"
     draft = get_in(results, ["scholion_synthesize", "draft"]) == true
+    files = results["scholion_write"]["files"] || [dest]
     msg = if draft, do: "note(draft): #{title}", else: "note: #{title}"
 
-    case Toscanini.Git.commit_and_push(scholion_dir, [dest], msg) do
+    case Toscanini.Git.commit_and_push(scholion_dir, files, msg) do
       {:ok, output} ->
         Pipeline.save_result(pipeline, "scholion_commit", %{"done" => true, "output" => output})
+        # Foto já publicada: a cópia que esperava em data/book-photos não serve mais.
+        if photo = get_in(results, ["input", "photo", "path"]), do: File.rm(photo)
         Dispatcher.advance(pid)
         :ok
 

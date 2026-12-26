@@ -24,6 +24,24 @@ defmodule Toscanini.Git do
     end
   end
 
+  @doc """
+  Does the remote branch already have any of `paths` (relative to `dir`)?
+  Fetches first, because the clone only syncs when it commits.
+  Returns `{:ok, boolean}` or `{:error, reason}`.
+  """
+  def on_remote?(dir, paths) do
+    with {_, 0} <- System.cmd("git", ["fetch", "--quiet"], cd: dir, stderr_to_stdout: true),
+         {out, 0} <-
+           System.cmd("git", ["ls-tree", "--name-only", "@{upstream}", "--" | paths],
+             cd: dir,
+             stderr_to_stdout: true
+           ) do
+      {:ok, String.trim(out) != ""}
+    else
+      {out, status} -> {:error, "git remote check failed (#{status}): #{out}"}
+    end
+  end
+
   defp add(dir, files) do
     case System.cmd("git", ["add" | files], cd: dir, stderr_to_stdout: true) do
       {_out, 0} -> :ok

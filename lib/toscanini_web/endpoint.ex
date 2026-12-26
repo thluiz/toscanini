@@ -4,7 +4,9 @@ defmodule ToscaniniWeb.Endpoint do
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
   plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    # 12 MB: photo of a book page (POST /publish/book-photo). The nginx route has
+    # the same limit.
+    parsers: [:urlencoded, {:multipart, length: 12_000_000}, :json],
     pass: ["*/*"],
     json_decoder: Phoenix.json_library()
 

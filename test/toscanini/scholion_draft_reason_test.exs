@@ -18,4 +18,9 @@ defmodule Toscanini.ScholionDraftReasonTest do
     assert W.draft_reason("yellow", %{"verified" => true}) == nil
     assert W.draft_reason("unknown", %{}) == nil
   end
+
+  test "a book photo is the source: only a red audit holds the note" do
+    assert W.draft_reason("green", %{"verified" => false}, photo?: true) == nil
+    assert W.draft_reason("red", %{"verified" => true}, photo?: true) == "audit_red"
+  end
 end

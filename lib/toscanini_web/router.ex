@@ -18,6 +18,7 @@ defmodule ToscaniniWeb.Router do
     post "/annotate",        AnnotateController, :create
     post "/publish/scholion", ScholionPublishController, :create
     post "/publish/webclip",  WebclipPublishController, :create
+    post "/publish/book-photo", BookPhotoPublishController, :create
     get  "/parked",             ParkedController, :index
     post "/parked/:id/resume",  ParkedController, :resume
     post "/parked/:id/dismiss", ParkedController, :dismiss

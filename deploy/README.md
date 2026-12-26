@@ -87,6 +87,26 @@ O `vox-intelligence` precisa do preset `quote-note` (síntese) e do `ghost-audit
 modelos de composição). Nenhuma chave git vive no código do Toscanini: a auth é
 resolvida pelo remote do clone via `~/.ssh/config`.
 
+## Publish book photo (`POST /api/orchestrator/publish/book-photo`)
+
+A passage of a printed book plus the photo of its page. Same setup as Publish
+Scholion above; the nginx route `/api/orchestrator/` also needs
+`client_max_body_size 12m`.
+
+```bash
+curl -F photo=@page.jpg \
+  --form-string "quote=<passage, verbatim>" \
+  --form-string "book_title=O espírito da filosofia oriental" \
+  --form-string "author=Huberto Rohden" \
+  --form-string "publisher=Martin Claret" \
+  http://localhost:8080/api/orchestrator/publish/book-photo
+```
+
+Optional fields: `publisher`, `page`, `alt`. Returns `202` with `job_id`;
+follow it with `GET /jobs/:id`. Accepts JPEG, PNG and WebP, and strips the
+metadata before storing anything. The upload waits in `data/book-photos` until
+the note is pushed, and stays there if the job fails.
+
 ## Publish webclip (`POST /api/orchestrator/publish/webclip`)
 
 The webclip flow calls the scholion-webclipper (`$HERMES_BASE_URL/api/webclip/`)

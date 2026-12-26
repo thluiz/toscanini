@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.73] — 2026-12-26
+
+### `POST /publish/book-photo`: trecho de livro impresso publicado com a foto da página
+
+Em 2026-12-25 o Claudinho mandou dois trechos de Huberto Rohden a partir de fotos. O `/publish/scholion` só aceita
+texto, então as fotos ficaram de fora, e a primeira nota virou rascunho porque a pesquisa não achou fonte na web.
+
+- **Rota nova** (multipart): `photo`, `quote`, `book_title` e `author` obrigatórios; `publisher`, `page` e `alt`
+  opcionais. Mesmo pipeline `scholion_quote`. Destaque do Kindle não tem foto e continua no `/publish/scholion`.
+- **`Scholion.Photo`**: formato pelos bytes (JPEG, PNG, WebP; HEIC dá `415`) e metadados removidos sem recomprimir,
+  porque o repo é público. Do EXIF fica só a orientação.
+- **`Scholion.BookPhoto`**: a foto é a fonte. `sources` leva só o livro informado, e autoria não achada na web deixa de
+  segurar a nota. Ghost-audit red continua virando rascunho.
+- **`ScholionWriteWorker`**: com foto, a nota é `<slug>/index.md` + `<slug>.<ext>`, num commit só. Slug já usado, no
+  clone ou no remoto, falha o pipeline e avisa no Telegram, sem sobrescrever.
+- A foto espera em `data/book-photos` e sai de lá depois do push. Se o job falhar, fica.
+- **Deploy**: `client_max_body_size 12m` na rota `/api/orchestrator/` do nginx (o padrão é 1 MB) e restart.
+
 ## [0.2.72] — 2026-12-23
 
 ### Slug com um dono só: colisão não descarta mais o episódio, e quem enviou fica sabendo
