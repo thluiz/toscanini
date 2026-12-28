@@ -15,9 +15,6 @@
         "ollama/geral",
         "ollama/codigo",
         "ollama/phi4:14b",
-        "ollama/openclaw-fast",
-        "ollama/openclaw-reason",
-        "ollama/openclaw-heavy",
         "openrouter/deepseek/deepseek-v3.2",
         "openrouter/openai/gpt-5.2"
       ],
@@ -26,9 +23,6 @@
         "ollama/geral",
         "ollama/codigo",
         "ollama/phi4:14b",
-        "ollama/openclaw-fast",
-        "ollama/openclaw-reason",
-        "ollama/openclaw-heavy",
         "openrouter/deepseek/deepseek-v3.2",
         "openrouter/openai/gpt-5.2"
       ]

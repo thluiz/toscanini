@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.74] — 2026-12-28
+
+### Modelos locais grandes saem da cadeia do Claudinho
+
+`gpt-oss:120b`, `deepseek-r1:70b` e `qwen3-coder:30b` (aliases `openclaw-heavy`, `openclaw-reason` e `openclaw-fast`)
+foram apagados da OllamaServer em 2026-12-27: 118 GB para 9 gerações desde agosto, e nenhum cabia na GPU.
+
+- **`priv/model_routing.default.json`** e **`deploy/model-routing/model-profile.sh`**: as cadeias de `claudinho/agent`
+  ficam com `geral`, `codigo` e `phi4:14b` como locais. A tabela viva (`data/model_routing.json`) já tinha sido mudada
+  pelo MCP.
+- **Deploy**: `git pull`, sem restart.
+
 ## [0.2.73] — 2026-12-26
 
 ### `POST /publish/book-photo`: trecho de livro impresso publicado com a foto da página

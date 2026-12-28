@@ -24,7 +24,7 @@ OC="$HOME/.npm-global/bin/openclaw"
 CFG="$HOME/.openclaw/openclaw.json"
 ROUTING_URL="${MODEL_ROUTING_URL:-http://localhost:8080/api/orchestrator/model-routing/resolved}"
 
-LOCAL='"ollama/geral","ollama/codigo","ollama/phi4:14b","ollama/openclaw-fast","ollama/openclaw-reason","ollama/openclaw-heavy"'
+LOCAL='"ollama/geral","ollama/codigo","ollama/phi4:14b"'
 IMAGE='"openrouter/anthropic/claude-haiku-5.5","openrouter/google/gemini-2.5-flash-lite","openrouter/openai/gpt-5.2"'
 
 profile_json() {
