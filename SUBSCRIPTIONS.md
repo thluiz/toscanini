@@ -99,14 +99,14 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | Tecnologia e Classe (TeClas) | youtube | `UCYVrkMZdrjq5eICOG6Rxiwg` | sim | não | mon,tue,wed,thu,fri | 60 | 1440 | não | não |
 | The Bike Shed | pocketcasts | `ce1490c0-4406-0132-c909-5f4c86fd3263` | sim | não | tue | 60 | 1440 | não | não |
 | The Ezra Klein Show | pocketcasts | `8535a4e0-3c50-0139-3339-0acc26574db2` | sim | não | tue,wed | 60 | 1440 | não | não |
-| The Gray Area with Sean Illing | pocketcasts | `1d3ce9a0-ae3d-0133-2e33-6dc413d6d41d` | sim | não | mon,fri | 60 | 1440 | não | não |
-| The Pragmatic Engineer | pocketcasts | `59045350-573e-013d-e880-02cacb2c6223` | sim | não | wed | 60 | 1440 | não | não |
-| The Productivity Show | pocketcasts | `e9a4aa60-7486-0132-e1d6-5f4c86fd3263` | sim | não | mon,wed | 60 | 1440 | não | não |
+| The Gray Area with Sean Illing | pocketcasts | `1d3ce9a0-ae3d-0133-2e33-6dc413d6d41d` | sim | não | mon,fri | 60 | 1440 | não | sim |
+| The Pragmatic Engineer | pocketcasts | `59045350-573e-013d-e880-02cacb2c6223` | sim | não | wed | 60 | 1440 | não | sim |
+| The Productivity Show | pocketcasts | `e9a4aa60-7486-0132-e1d6-5f4c86fd3263` | sim | não | mon,wed | 60 | 1440 | não | sim |
 | The Stack Overflow Podcast | pocketcasts | `2c22bfa0-cecf-0130-37a2-723c91aeae46` | sim | não | tue,fri | 60 | 1440 | não | não |
 | The Tech Report | pocketcasts | `48f7dbe0-f123-013e-8105-0afffacbab17` | sim | não | mon,wed,thu | 60 | 1440 | não | não |
 | Theo - t3․gg | youtube | `UCbRP3c757lWg9M-U7TyEkXA` | sim | não | mon,tue,wed,thu,fri | 60 | 1440 | não | não |
 | Think Fast Talk Smart: Communication Techniques | pocketcasts | `801704e0-1ee9-0138-9fc1-0acc26574db2` | sim | não | mon,thu | 60 | 1440 | não | não |
-| Uma Tupá no Tempo | pocketcasts | `d0517fe0-8860-013e-59fd-0affef269edf` | sim | não | mon,sat | 60 | 1440 | não | não |
+| Uma Tupá no Tempo | pocketcasts | `d0517fe0-8860-013e-59fd-0affef269edf` | sim | não | mon,sat | 60 | 1440 | não | sim |
 | Unexplainable | pocketcasts | `e7f5ba60-584b-0139-33c5-0acc26574db2` | sim | não | mon,wed | 60 | 1440 | não | não |
 | Viracasacas | pocketcasts | `dee3a250-f2f5-0134-ec5e-4114446340cb` | sim | sim | tue,fri | 60 | 1440 | não | sim |
 | Xadrez Verbal | pocketcasts | `b9b05d90-d8cc-0132-0349-059c869cc4eb` | sim | não | thu,fri,sat | 60 | 1440 | não | sim |
