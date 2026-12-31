@@ -16,7 +16,7 @@ defmodule Toscanini.Feeds do
   import Ecto.Query
   require Logger
 
-  alias Toscanini.{Repo, FeedSubscription, Batches, Pipeline}
+  alias Toscanini.{Repo, FeedSubscription, Batches, Pipeline, SummaryModel}
   alias Toscanini.Feeds.Backup
   alias Toscanini.Pipeline.Dispatcher
   alias Toscanini.Collectors.{Pocketcasts, YoutubeFeed}
@@ -426,6 +426,11 @@ defmodule Toscanini.Feeds do
           # "auto_annotate" e faz no-op se falso.
           extra = %{"auto_annotate" => sub.auto_annotate}
 
+          extra =
+            if sub.premium_summary,
+              do: Map.put(extra, "summary_model", SummaryModel.premium()),
+              else: extra
+
           # Um episódio só (caso comum em regime estável) → job avulso, sem batch:
           # evita a notificação redundante de "batch concluído 1/1" empilhada sobre
           # a notificação do próprio episódio. Vários de uma vez (backlog inicial ou
@@ -581,7 +586,7 @@ defmodule Toscanini.Feeds do
   defp default_include_lives(%{source: "youtube"} = attrs), do: Map.put_new(attrs, :include_lives, true)
   defp default_include_lives(attrs), do: attrs
 
-  @allowed_keys ~w(source feed_ref url title active auto_annotate include_lives check_days
+  @allowed_keys ~w(source feed_ref url title active auto_annotate premium_summary include_lives check_days
                    hot_interval_min idle_interval_min)a
 
   # Aceita chaves string (HTTP/JSON) ou atom; ignora chaves desconhecidas;

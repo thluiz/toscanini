@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.78] — 2026-12-31
+
+### Escolher o modelo do resumo, por episódio ou por assinatura
+
+- **`summary_model`** em `POST /jobs` e `POST /batch`: `premium`, um apelido (`sonnet`, `haiku`, `opus`, `deepseek`, `gpt`)
+  ou um id completo. Valor desconhecido dá `422 invalid_summary_model`. A cadeia normal do resumo fica de reserva, e a
+  verificação (`podcast/episode-verify`) não muda.
+- **`premium_summary`** na assinatura: os episódios novos entram com `summary_model: "premium"`. Vai também para o
+  `SUBSCRIPTIONS.md` (coluna `premium`; arquivos de 8 e 9 colunas continuam legíveis).
+- **Caso novo** `podcast/episode-premium` (C20): Sonnet 5.5 no perfil `anthropic`; no `third-party`, a cadeia normal, para
+  não gastar por fora quando o crédito acabar.
+- **Deploy**: `git pull`, migration, caso novo na tabela viva e restart do Toscanini; `mcp.ts` do toscanini-mcp à parte.
+
 ## [0.2.77] — 2026-12-31
 
 ### Resumo de episódio com Haiku no perfil `anthropic`

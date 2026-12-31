@@ -88,6 +88,7 @@ defmodule ToscaniniWeb.FeedController do
       title:             s.title,
       active:            s.active,
       auto_annotate:     s.auto_annotate,
+      premium_summary:   s.premium_summary,
       include_lives:     s.include_lives,
       check_days:       FeedSubscription.check_days(s),
       hot_interval_min:  s.hot_interval_min,

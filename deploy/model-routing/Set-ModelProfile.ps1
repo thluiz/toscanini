@@ -3,7 +3,7 @@
   Switch every LLM use case between the 'anthropic' and 'third-party' profiles.
 
 .DESCRIPTION
-  Toscanini owns the table of model chains per use case (C1..C19), with both profiles
+  Toscanini owns the table of model chains per use case (C1..C20), with both profiles
   and the active one. This script:
     1. sets the active profile in Toscanini (PUT /api/orchestrator/model-routing/profile).
        Toscanini and vox-intelligence follow at once, no restart;

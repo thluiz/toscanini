@@ -1,6 +1,6 @@
 defmodule ToscaniniWeb.JobController do
   use ToscaniniWeb, :controller
-  alias Toscanini.{Repo, Pipeline, Pipelines, Pipeline.Dispatcher, EpisodeSlug}
+  alias Toscanini.{Repo, Pipeline, Pipelines, Pipeline.Dispatcher, EpisodeSlug, SummaryModel}
   import Ecto.Query
 
   # Schema-level fields — excluded from flat pipeline params
@@ -24,7 +24,13 @@ defmodule ToscaniniWeb.JobController do
       |> put_status(422)
       |> json(%{error: "invalid_slug", message: "slug: a-z, 0-9 e hífens simples, até 80 caracteres"})
     else
-      create_job(conn, params, pipeline_params, url)
+      case SummaryModel.put_param(pipeline_params, pipeline_params["summary_model"]) do
+        {:ok, pipeline_params} ->
+          create_job(conn, params, pipeline_params, url)
+
+        {:error, message} ->
+          conn |> put_status(422) |> json(%{error: "invalid_summary_model", message: message})
+      end
     end
   end
 

@@ -53,7 +53,7 @@ defmodule Toscanini.Feeds.BackupTest do
 
     test "linha com número errado de colunas aponta a linha" do
       md = Backup.render(subs()) <> "| só | três | colunas |\n"
-      assert {:error, {n, {:expected_columns, 9, 3}}} = Backup.parse(md)
+      assert {:error, {n, {:expected_columns, 10, 3}}} = Backup.parse(md)
       assert n > 8
     end
 
@@ -71,6 +71,15 @@ defmodule Toscanini.Feeds.BackupTest do
     test "arquivo antigo de 8 colunas (antes de lives) ainda é lido, com lives = false explícito" do
       md = "| T | youtube | `UCaaaaaaaaaaaaaaaaaaaaaa` | sim | não | nenhum | 60 | 1440 |\n"
       assert {:ok, [%{include_lives: false, source: "youtube"}]} = Backup.parse(md)
+    end
+
+    test "premium: coluna nova faz ida e volta, e o arquivo de 9 colunas vem com premium = false" do
+      md = Backup.render([sub(%{title: "A", feed_ref: "a-1", premium_summary: true}), sub(%{title: "B", feed_ref: "b-1"})])
+      assert md =~ "| premium |"
+      assert {:ok, [%{premium_summary: true}, %{premium_summary: false}]} = Backup.parse(md)
+
+      old = "| T | youtube | `UCaaaaaaaaaaaaaaaaaaaaaa` | sim | não | nenhum | 60 | 1440 | sim |\n"
+      assert {:ok, [%{include_lives: true, premium_summary: false}]} = Backup.parse(old)
     end
 
     test "valor inválido na coluna lives é erro" do

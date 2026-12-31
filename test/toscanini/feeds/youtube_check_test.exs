@@ -306,6 +306,14 @@ defmodule Toscanini.Feeds.YoutubeCheckTest do
       assert updated.last_episode_uuid == "vid_new_002"
     end
 
+    test "assinatura com premium_summary → o job pede o resumo premium; sem ela, não pede modelo" do
+      sub = sub_at(~U[2026-11-12 00:00:00Z])
+      {:ok, sub} = sub |> FeedSubscription.changeset(%{premium_summary: true}) |> Repo.update()
+      assert {:ok, {:submitted, 1}} = Feeds.check(sub, opts())
+      assert [p] = Repo.all(Pipeline)
+      assert Jason.decode!(p.params)["summary_model"] == "premium"
+    end
+
     test "estreia depois de um vídeo pronto → submete só o anterior; watermark para nele" do
       sub = sub_at(~U[2026-11-05 00:00:00Z])
 

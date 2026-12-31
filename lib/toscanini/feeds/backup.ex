@@ -31,10 +31,11 @@ defmodule Toscanini.Feeds.Backup do
   # Atraso do job: mudanças seguidas (ex.: várias assinaturas de uma vez) caem no
   # mesmo job `unique` e viram um commit só.
   @debounce_s 30
-  # 9 colunas desde a v0.2.62 (`lives` no fim). O arquivo de 8 colunas, de antes disso,
-  # ainda é aceito na leitura: `lives` = não, que era o comportamento daquela época.
-  @columns 9
-  @legacy_columns 8
+  # 10 colunas desde a v0.2.78 (`premium` no fim); eram 9 desde a v0.2.62 (`lives`) e 8 antes.
+  # Os arquivos antigos ainda são aceitos na leitura: coluna que falta = não, que era o
+  # comportamento daquela época.
+  @columns 10
+  @legacy_columns [8, 9]
 
   @doc "Nome do arquivo, igual no clone espelho e na raiz do repo."
   def file_name, do: @file_name
@@ -102,16 +103,16 @@ defmodule Toscanini.Feeds.Backup do
 
     Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_subscriptions` (opções `--file` e `--dry-run`).
 
-    `lives` (só YouTube): sim = lê também as lives do canal e processa a gravação depois que acabam.
+    `lives` (só YouTube): sim = lê também as lives do canal e processa a gravação depois que acabam. `premium`: sim = o resumo usa o modelo do caso `podcast/episode-premium`.
 
-    | Título | source | feed_ref | active | auto_annotate | check_days | hot (min) | idle (min) | lives |
-    |---|---|---|---|---|---|---|---|---|
+    | Título | source | feed_ref | active | auto_annotate | check_days | hot (min) | idle (min) | lives | premium |
+    |---|---|---|---|---|---|---|---|---|---|
     """
 
     rows =
       Enum.map(subs, fn s ->
         "| #{esc(s.title)} | #{s.source} | `#{s.feed_ref}` | #{yn(s.active)} | #{yn(s.auto_annotate)} | " <>
-          "#{days(s)} | #{s.hot_interval_min} | #{s.idle_interval_min} | #{yn(s.include_lives)} |\n"
+          "#{days(s)} | #{s.hot_interval_min} | #{s.idle_interval_min} | #{yn(s.include_lives)} | #{yn(s.premium_summary)} |\n"
       end)
 
     header <> Enum.join(rows)
@@ -167,7 +168,7 @@ defmodule Toscanini.Feeds.Backup do
       |> String.split(~r/(?<!\\)\|/)
       |> Enum.map(&(&1 |> String.trim() |> String.replace("\\|", "|")))
 
-    with true <- length(cells) in [@legacy_columns, @columns] || {:error, {:expected_columns, @columns, length(cells)}},
+    with true <- length(cells) in [@columns | @legacy_columns] || {:error, {:expected_columns, @columns, length(cells)}},
          [title, source, feed_ref, active, auto, days, hot, idle | rest] = cells,
          feed_ref = String.trim(feed_ref, "`"),
          true <- feed_ref != "" || {:error, :empty_feed_ref},
@@ -175,7 +176,8 @@ defmodule Toscanini.Feeds.Backup do
          {:ok, auto} <- yn_parse(auto),
          {:ok, hot} <- int_parse(hot),
          {:ok, idle} <- int_parse(idle),
-         {:ok, lives} <- lives_parse(rest) do
+         {:ok, lives} <- optional_yn(Enum.at(rest, 0)),
+         {:ok, premium} <- optional_yn(Enum.at(rest, 1)) do
       {:ok,
        %{
          title: if(title == "", do: nil, else: title),
@@ -183,6 +185,7 @@ defmodule Toscanini.Feeds.Backup do
          feed_ref: feed_ref,
          active: active,
          auto_annotate: auto,
+         premium_summary: premium,
          # explícito também no arquivo antigo (false): sem isso o subscribe/2 criaria
          # as de YouTube com lives ligadas
          include_lives: lives,
@@ -200,8 +203,9 @@ defmodule Toscanini.Feeds.Backup do
   defp yn_parse("não"), do: {:ok, false}
   defp yn_parse(other), do: {:error, {:bad_boolean, other}}
 
-  defp lives_parse([]), do: {:ok, false}
-  defp lives_parse([cell]), do: yn_parse(cell)
+  # Coluna que o arquivo antigo não tem.
+  defp optional_yn(nil), do: {:ok, false}
+  defp optional_yn(cell), do: yn_parse(cell)
 
   defp int_parse(str) do
     case Integer.parse(str) do

@@ -20,6 +20,7 @@ defmodule Toscanini.Clients.VoxIntelligence do
       "timestamps" => timestamps || [],
       "metadata"   => metadata
     }
+    |> put_model(opts)
 
     case Req.post("#{base_url()}/api/vox-intelligence/presets/podcast/episode",
            json: body,

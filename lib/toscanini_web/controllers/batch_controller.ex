@@ -1,7 +1,7 @@
 defmodule ToscaniniWeb.BatchController do
   use ToscaniniWeb, :controller
 
-  alias Toscanini.Batches
+  alias Toscanini.{Batches, SummaryModel}
 
   def create(conn, params) do
     raw_urls = params["urls"] || ""
@@ -22,16 +22,22 @@ defmodule ToscaniniWeb.BatchController do
         %{"force_retranscribe" => params["force_retranscribe"] || false}
         |> then(fn p -> if params["private"] in [true, "true"], do: Map.put(p, "private", true), else: p end)
 
-      {:ok, batch, pipeline_id} = Batches.start_batch(urls, collector, extra_params)
+      case SummaryModel.put_param(extra_params, params["summary_model"]) do
+        {:ok, extra_params} ->
+          {:ok, batch, pipeline_id} = Batches.start_batch(urls, collector, extra_params)
 
-      conn
-      |> put_status(202)
-      |> json(%{
-        batch_id:          batch.id,
-        total:             batch.total,
-        status:            batch.status,
-        first_pipeline_id: pipeline_id
-      })
+          conn
+          |> put_status(202)
+          |> json(%{
+            batch_id:          batch.id,
+            total:             batch.total,
+            status:            batch.status,
+            first_pipeline_id: pipeline_id
+          })
+
+        {:error, message} ->
+          conn |> put_status(422) |> json(%{error: "invalid_summary_model", message: message})
+      end
     end
   end
 
