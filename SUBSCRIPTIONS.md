@@ -33,9 +33,9 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | Desculpa o Transtorno | pocketcasts | `fb595340-17f7-013f-8f7c-0affcf9e76dd` | sim | não | mon | 60 | 1440 | não | não |
 | Developer Tea | pocketcasts | `cbe9b6c0-7da4-0132-e6ef-5f4c86fd3263` | sim | não | wed,thu | 60 | 1440 | não | não |
 | Duas e Tanto | pocketcasts | `bbba0d00-1c7f-013e-8aec-0e8fd7e33bcf` | sim | não | tue,thu | 60 | 1440 | não | não |
-| Elefantes na Neblina | pocketcasts | `076b7250-7b38-0138-edfa-0acc26574db2` | sim | não | nenhum | 60 | 1440 | não | não |
+| Elefantes na Neblina | pocketcasts | `076b7250-7b38-0138-edfa-0acc26574db2` | sim | não | nenhum | 60 | 1440 | não | sim |
 | Elixir Wizards | pocketcasts | `722afb10-1b49-0137-f265-1d245fc5f9cf` | sim | não | thu | 60 | 1440 | não | não |
-| Escafandro | pocketcasts | `ff036de0-0f90-0137-f265-1d245fc5f9cf` | sim | não | wed | 60 | 1440 | não | não |
+| Escafandro | pocketcasts | `ff036de0-0f90-0137-f265-1d245fc5f9cf` | sim | não | wed | 60 | 1440 | não | sim |
 | Fabio Akita | youtube | `UCib793mnUOhWymCh2VJKplQ` | sim | não | nenhum | 60 | 1440 | não | não |
 | Falando de História | pocketcasts | `3907a740-0b7e-0139-41b2-0acc26574db2` | sim | não | mon | 60 | 1440 | não | não |
 | Falando nIsso | pocketcasts | `d19dac70-4f6c-0139-3399-0acc26574db2` | sim | não | tue,fri | 60 | 1440 | não | não |
@@ -47,7 +47,7 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | História Pirata | pocketcasts | `d65f6080-7f7b-0138-ee0e-0acc26574db2` | sim | não | sun,mon | 60 | 1440 | não | não |
 | How to Be a Better Human | pocketcasts | `ec3a1f40-21ce-0139-32b5-0acc26574db2` | sim | não | mon | 60 | 1440 | não | não |
 | Ilustríssima Conversa | pocketcasts | `0f544d90-22fc-0136-c266-7d73a919276a` | sim | não | sat | 60 | 1440 | não | sim |
-| Imposturas Filosóficas | pocketcasts | `5be51750-775a-0136-7b8e-27f978dac4db` | sim | não | fri | 60 | 1440 | não | não |
+| Imposturas Filosóficas | pocketcasts | `5be51750-775a-0136-7b8e-27f978dac4db` | sim | não | fri | 60 | 1440 | não | sim |
 | Interesting Times with Ross Douthat | pocketcasts | `045f3aa0-aa6a-0136-7b93-27f978dac4db` | sim | não | thu | 60 | 1440 | não | não |
 | Introvertendo - Autismo por Autistas | pocketcasts | `26c0a450-3cc1-0136-fa7b-0fe84b59566d` | sim | não | fri | 60 | 1440 | não | não |
 | Isso não é uma sessão de análise, com Vera Iaconelli | pocketcasts | `e6d02e00-646b-013e-ba85-0acc26574db2` | sim | não | tue,thu | 60 | 1440 | não | não |
