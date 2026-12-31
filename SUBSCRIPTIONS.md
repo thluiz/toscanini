@@ -109,6 +109,6 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | Uma Tupá no Tempo | pocketcasts | `d0517fe0-8860-013e-59fd-0affef269edf` | sim | não | mon,sat | 60 | 1440 | não | não |
 | Unexplainable | pocketcasts | `e7f5ba60-584b-0139-33c5-0acc26574db2` | sim | não | mon,wed | 60 | 1440 | não | não |
 | Viracasacas | pocketcasts | `dee3a250-f2f5-0134-ec5e-4114446340cb` | sim | sim | tue,fri | 60 | 1440 | não | sim |
-| Xadrez Verbal | pocketcasts | `b9b05d90-d8cc-0132-0349-059c869cc4eb` | sim | não | thu,fri,sat | 60 | 1440 | não | não |
+| Xadrez Verbal | pocketcasts | `b9b05d90-d8cc-0132-0349-059c869cc4eb` | sim | não | thu,fri,sat | 60 | 1440 | não | sim |
 | É sobre isso | pocketcasts | `ef647b60-bcb9-013d-c741-0affcf0896e5` | sim | não | tue,wed | 60 | 1440 | não | não |
 | É tudo culpa da cultura | pocketcasts | `d90ebe80-43bf-013c-f6ea-0acc26574db2` | sim | não | tue | 60 | 1440 | não | sim |
