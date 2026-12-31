@@ -15,6 +15,7 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | 80,000 Hours Podcast | pocketcasts | `99d6aaa0-2e41-0135-52f9-452518e2d253` | sim | não | tue,wed,thu | 60 | 1440 | não |
 | AI News & Strategy Daily \| Nate B Jones | youtube | `UC0C-17n9iuUQPylguM1d-lQ` | sim | não | mon,tue,wed,thu,fri,sat,sun | 60 | 1440 | não |
 | Anarchist Essays | pocketcasts | `308d9020-e266-0138-e7c9-0acc26574db2` | sim | não | mon | 60 | 1440 | não |
+| AntiCast | pocketcasts | `59b7c240-797b-0130-0111-723c91aeae46` | sim | não | mon,tue | 60 | 1440 | não |
 | Antinomia | pocketcasts | `890a4120-0306-0138-9f4f-0acc26574db2` | sim | não | nenhum | 60 | 1440 | não |
 | Aqui a música toca. \| Osesp | pocketcasts | `f6492aa0-5205-013d-1965-0acc26574db2` | sim | não | tue | 60 | 1440 | não |
 | Atila Iamarino | youtube | `UCSTlOTcyUmzvhQi6F8lFi5w` | sim | não | wed,fri | 60 | 1440 | não |
