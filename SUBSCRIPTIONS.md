@@ -74,7 +74,7 @@ Restaurar: `mix ecto.migrate` num banco vazio e depois `mix toscanini.restore_su
 | Nick Chapsas | youtube | `UCrkPsvLGln62OMZRO6K-llg` | sim | não | nenhum | 60 | 1440 | não | não |
 | Noites Gregas | pocketcasts | `0e44cbe0-0874-0138-9f63-0acc26574db2` | sim | não | fri | 60 | 1440 | não | não |
 | NORMOSE | youtube | `UCqBY-VQ2BxHOWnVpuC7swrw` | sim | não | nenhum | 60 | 1440 | não | sim |
-| Nosso Podcast de Cinema | pocketcasts | `76eb6ca0-9a1f-0139-c12b-0acc26574db2` | sim | não | thu | 60 | 1440 | não | não |
+| Nosso Podcast de Cinema | pocketcasts | `76eb6ca0-9a1f-0139-c12b-0acc26574db2` | sim | não | thu | 60 | 1440 | não | sim |
 | O Assunto | pocketcasts | `9cc32e40-a9cb-0137-fae6-0acc26574db2` | sim | não | mon,tue,wed,thu,fri | 60 | 1440 | não | não |
 | O Princípio da Inquietação | pocketcasts | `871a4f30-26e1-013f-2ec2-0e872f6a2b21` | sim | não | thu | 60 | 1440 | não | sim |
 | O QUE SEI SOBRE TIGRES E DRAGÕES | youtube | `UCTEWVtPDuqutI0cGMc0XneA` | sim | não | nenhum | 60 | 1440 | não | não |
