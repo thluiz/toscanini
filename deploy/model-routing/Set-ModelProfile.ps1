@@ -10,7 +10,8 @@
     2. syncs the Claudinho (OpenClaw), which only reads its own openclaw.json, and
        restarts its gateway (model-profile.sh sync --restart in ClaudinhoSandbox);
     3. sends the jaci/agent and jaci/image chains to the Jaci (OpenClaw), which cannot
-       reach Toscanini (jaci-model-profile.sh apply). It hot-applies them, no restart.
+       reach Toscanini (jaci-model-profile.sh apply), which restarts her gateway when
+       something changed.
 
   -JaciOnly redoes step 3 alone, with the profile already active in Toscanini.
 

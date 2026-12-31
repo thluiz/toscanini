@@ -12,10 +12,12 @@
 # reads the table on Windows and calls "apply".
 #
 # The chain goes to agents.defaults, so the three agents (thiago, thilia, oficina) share it.
-# This OpenClaw hot-applies changes under "agents": no gateway restart.
+# A write restarts the gateway. OpenClaw logs "config hot reload applied" for changes under
+# "agents", but the Telegram bot keeps the config it was created with, so existing chats
+# would stay on the old model (seen on 2026-12-31, OpenClaw 2026.7.1-2).
 #
 # Every write copies openclaw.json to openclaw.json.bak-<timestamp>-profile-<name> first.
-# Restore: cp <backup> ~/.openclaw/openclaw.json
+# Restore: cp <backup> ~/.openclaw/openclaw.json && systemctl --user restart openclaw-gateway
 #
 # Installed copy. Canonical: toscanini repo, deploy/model-routing/ (edit there, then
 # run Install-ModelRouting.ps1 on Windows).
@@ -82,7 +84,14 @@ apply() {
   echo "backup: $bak"
   openclaw config set --batch-json "$ops" >/dev/null
   [ "$(same "$(current)" "$json")" = True ] || { echo "verification failed, restore $bak" >&2; exit 1; }
-  echo "profile $name written (hot-applied, no restart)"
+  echo "profile $name written"
+  systemctl --user restart openclaw-gateway
+  for _ in $(seq 30); do
+    curl -s -o /dev/null -m 2 http://127.0.0.1:18889/health && { echo "gateway restarted"; return; }
+    sleep 1
+  done
+  echo "gateway did not answer 30 s after the restart" >&2
+  exit 1
 }
 
 case "${1:-status}" in

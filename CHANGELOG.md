@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.76] — 2026-12-31
+
+### Trocar o perfil da Jaci reinicia o gateway dela
+
+Depois da v0.2.75 o grupo do Telegram continuou no DeepSeek. O OpenClaw registra `config hot reload applied`, mas o bot
+do Telegram fica com a configuração lida quando foi criado; só sessões abertas pela CLI viam o modelo novo.
+
+- **`jaci-model-profile.sh`**: reinicia o `openclaw-gateway` quando grava, e espera ele responder.
+- **Deploy**: `git pull` e `Install-ModelRouting.ps1`. Sem restart do Toscanini.
+
 ## [0.2.75] — 2026-12-31
 
 ### A Jaci entra nos perfis de modelo, e o resumo de episódio usa Sonnet no perfil `anthropic`
