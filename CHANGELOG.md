@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.77] — 2026-12-31
+
+### Resumo de episódio com Haiku no perfil `anthropic`
+
+A tabela viva já estava assim, trocada pelo MCP; aqui a semente e o teste acompanham.
+
+- **`podcast/episode`**: Haiku 5.5, gpt-5.2, DeepSeek V4 Pro. **`podcast/episode-verify`**: Haiku 5.5. Substitui o Sonnet
+  verificado pelo gpt-5.1 da v0.2.75.
+- **Motivo**: em teste às cegas com 6 episódios e 2 juízes, Haiku verificado por Haiku teve 25 erros graves, contra 24 do
+  DeepSeek com o mesmo verificador, por um terço do custo. O Sonnet teve 14, mas os resumos (cerca de 25 por dia)
+  poderiam estourar o crédito mensal da Anthropic.
+- **Teste**: sai a exigência de famílias diferentes; fica a de o DeepSeek nunca verificar.
+
 ## [0.2.76] — 2026-12-31
 
 ### Trocar o perfil da Jaci reinicia o gateway dela

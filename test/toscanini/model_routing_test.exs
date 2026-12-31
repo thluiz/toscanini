@@ -60,17 +60,15 @@ defmodule Toscanini.ModelRoutingTest do
       assert hd(chains["claudinho/agent"]) == "openrouter/anthropic/claude-sonnet-5.5"
       assert hd(chains["toscanini/annotate"]) == "openrouter/anthropic/claude-sonnet-5.5"
       assert hd(chains["scholion/quote-note"]) == "openrouter/anthropic/claude-opus-5.5"
-      assert hd(chains["podcast/episode"]) == "openrouter/anthropic/claude-sonnet-5.5"
+      assert hd(chains["podcast/episode"]) == "openrouter/anthropic/claude-haiku-5.5"
       assert hd(chains["jaci/agent"]) == "openrouter/anthropic/claude-sonnet-5.5"
     end
 
-    test "quem verifica o resumo de episódio é de família diferente de quem o escreve" do
-      cases = ModelRouting.read()["cases"]
-      family = fn model -> model |> String.split("/") |> Enum.at(1) end
+    test "DeepSeek nunca verifica o resumo de episódio" do
+      verify = ModelRouting.read()["cases"]["podcast/episode-verify"]
 
       for profile <- ["anthropic", "third-party"] do
-        writer = family.(hd(cases["podcast/episode"][profile]))
-        refute writer in Enum.map(cases["podcast/episode-verify"][profile], family), profile
+        refute Enum.any?(verify[profile], &String.contains?(&1, "deepseek")), profile
       end
     end
   end

@@ -75,9 +75,9 @@
     "podcast/episode": {
       "case": "C5",
       "what": "Resumo de episodio",
-      "note": "Sonnet na frente no perfil anthropic desde 2026-12-31 (usar o credito); DeepSeek na frente no third-party (custo). O resumo passa pela verificacao (C6).",
+      "note": "Haiku na frente no perfil anthropic desde 2026-12-31: empatou com o DeepSeek em erros graves no teste as cegas, por um terco do custo. Sonnet foi o melhor, mas os resumos sozinhos poderiam estourar o credito mensal. DeepSeek na frente no third-party.",
       "anthropic": [
-        "openrouter/anthropic/claude-sonnet-5.5",
+        "openrouter/anthropic/claude-haiku-5.5",
         "openrouter/openai/gpt-5.2",
         "openrouter/deepseek/deepseek-v4-pro"
       ],
@@ -89,9 +89,9 @@
     "podcast/episode-verify": {
       "case": "C6",
       "what": "Verificacao e conserto do resumo de episodio",
-      "note": "Tem que ser de familia diferente da do primeiro modelo do C5 no mesmo perfil: GPT verifica o Sonnet, Haiku verifica o DeepSeek.",
+      "note": "O DeepSeek nao serve para verificar o proprio resumo (teste de 2026-11-10). Haiku verificando Haiku foi testado em 2026-12-31.",
       "anthropic": [
-        "openrouter/openai/gpt-5.1"
+        "openrouter/anthropic/claude-haiku-5.5"
       ],
       "third-party": [
         "openrouter/anthropic/claude-haiku-5.5"
