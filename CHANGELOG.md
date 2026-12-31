@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.75] — 2026-12-31
+
+### A Jaci entra nos perfis de modelo, e o resumo de episódio usa Sonnet no perfil `anthropic`
+
+- **Casos novos** `jaci/agent` (C18) e `jaci/image` (C19). Perfil `anthropic`: Sonnet 5.5, Haiku 5.5, DeepSeek V4 Pro.
+  Perfil `third-party`: as cadeias que ela já usava. Valem para os três agentes.
+- **`deploy/model-routing/jaci-model-profile.sh`**: aplica as cadeias no `openclaw.json` dela, sem restart. A Jaci não
+  alcança o Toscanini, então quem lê a tabela e envia é o `Set-ModelProfile.ps1` (`-JaciOnly` e `-SkipJaci` novos).
+- **`podcast/episode`** no perfil `anthropic`: Sonnet 5.5, gpt-5.2, DeepSeek V4 Pro. O DeepSeek fica por último porque,
+  se a verificação falhar, o resumo é refeito pelo segundo da cadeia e aceito sem verificar. **`podcast/episode-verify`** passa a
+  gpt-5.1 nesse perfil, porque quem verifica tem que ser de família diferente de quem escreve. Teste novo cobre a regra.
+- **Deploy**: `git pull`, `Install-ModelRouting.ps1` e os dois casos novos na tabela viva. Sem restart.
+
 ## [0.2.74] — 2026-12-28
 
 ### Modelos locais grandes saem da cadeia do Claudinho

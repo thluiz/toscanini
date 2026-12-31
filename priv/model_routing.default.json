@@ -75,11 +75,11 @@
     "podcast/episode": {
       "case": "C5",
       "what": "Resumo de episodio",
-      "note": "DeepSeek na frente nos dois perfis (1.5.0, custo); o resumo so e aceito depois da verificacao (C6).",
+      "note": "Sonnet na frente no perfil anthropic desde 2026-12-31 (usar o credito); DeepSeek na frente no third-party (custo). O resumo passa pela verificacao (C6).",
       "anthropic": [
-        "openrouter/deepseek/deepseek-v4-pro",
         "openrouter/anthropic/claude-sonnet-5.5",
-        "openrouter/openai/gpt-5.2"
+        "openrouter/openai/gpt-5.2",
+        "openrouter/deepseek/deepseek-v4-pro"
       ],
       "third-party": [
         "openrouter/deepseek/deepseek-v4-pro",
@@ -89,9 +89,9 @@
     "podcast/episode-verify": {
       "case": "C6",
       "what": "Verificacao e conserto do resumo de episodio",
-      "note": "Tem que ser de familia diferente da do primeiro modelo do C5 (DeepSeek). Sem Anthropic, candidato: gemini-2.5-flash.",
+      "note": "Tem que ser de familia diferente da do primeiro modelo do C5 no mesmo perfil: GPT verifica o Sonnet, Haiku verifica o DeepSeek.",
       "anthropic": [
-        "openrouter/anthropic/claude-haiku-5.5"
+        "openrouter/openai/gpt-5.1"
       ],
       "third-party": [
         "openrouter/anthropic/claude-haiku-5.5"
@@ -221,6 +221,33 @@
       "third-party": [
         "openrouter/openai/gpt-5.2",
         "openrouter/openai/gpt-5.1"
+      ]
+    },
+    "jaci/agent": {
+      "case": "C18",
+      "what": "Agentes da Jaci (thiago, thilia, oficina; Telegram, tool calls)",
+      "note": "Aplicado pelo Set-ModelProfile.ps1, do Windows: a Jaci nao alcanca o Toscanini. Vale para os tres agentes.",
+      "anthropic": [
+        "openrouter/anthropic/claude-sonnet-5.5",
+        "openrouter/anthropic/claude-haiku-5.5",
+        "openrouter/deepseek/deepseek-v4-pro"
+      ],
+      "third-party": [
+        "openrouter/deepseek/deepseek-v4-pro",
+        "openrouter/deepseek/deepseek-v3.2"
+      ]
+    },
+    "jaci/image": {
+      "case": "C19",
+      "what": "Visao da Jaci",
+      "note": "Aplicado pelo Set-ModelProfile.ps1. Fotos de locais vao antes para a API scholion-places.",
+      "anthropic": [
+        "openrouter/anthropic/claude-haiku-5.5",
+        "openrouter/google/gemini-2.5-flash-lite"
+      ],
+      "third-party": [
+        "openrouter/google/gemini-2.5-flash-lite",
+        "openrouter/anthropic/claude-haiku-5.5"
       ]
     }
   }

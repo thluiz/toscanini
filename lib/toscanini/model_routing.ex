@@ -30,6 +30,8 @@ defmodule Toscanini.ModelRouting do
     * o `AnnotateWorker` (`toscanini/annotate`).
     * o `model-profile.sh sync` da ClaudinhoSandbox (`claudinho/agent` e
       `claudinho/image`), porque o OpenClaw só lê o próprio `openclaw.json`.
+    * o `Set-ModelProfile.ps1`, no Windows, que leva `jaci/agent` e `jaci/image` até a
+      Jaci: o firewall dela não deixa ler daqui.
 
   A transcrição de voz da vox-intelligence fica fora: precisa de modelo que aceite
   áudio e não muda com o perfil.

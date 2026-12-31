@@ -5,15 +5,17 @@ The Toscanini owns the model chain of every LLM use case (`Toscanini.ModelRoutin
 profiles: `anthropic` (when there are Anthropic credits on the OpenRouter BYOK) and
 `third-party` (GPT/DeepSeek). Toscanini and vox-intelligence follow the active profile
 without restart. The Claudinho (OpenClaw) only reads its own `openclaw.json`, so it needs
-a sync.
+a sync. So does the Jaci, whose firewall does not let it reach Toscanini: the Windows
+script reads the table and sends her chains.
 
 These files are the canonical copies. The ones that run are installed copies:
 
 | File | Runs at | What it does |
 |---|---|---|
-| `Set-ModelProfile.ps1` | `C:\scripts\Set-ModelProfile.ps1` (Windows) | The full switch: sets the profile in Toscanini, syncs the Claudinho, shows the state of the three |
+| `Set-ModelProfile.ps1` | `C:\scripts\Set-ModelProfile.ps1` (Windows) | The full switch: sets the profile in Toscanini, syncs the Claudinho and the Jaci, shows the state of the four |
 | `model-profile.sh` | `~/.openclaw/scripts/model-profile.sh` (ClaudinhoSandbox, user `sandbox`) | Applies the cases `claudinho/agent` and `claudinho/image` to `openclaw.json`, with a backup first. Has built-in profiles for when Toscanini is down |
-| `Install-ModelRouting.ps1` | run once from Windows | Copies the two above to where they run and checks the SHA-256 |
+| `jaci-model-profile.sh` | `~/.openclaw/scripts/jaci-model-profile.sh` (Jaci, user `jaci`) | Applies the chains `jaci/agent` and `jaci/image` it receives to `openclaw.json`, with a backup first. Hot-applied, no gateway restart. Has built-in profiles for when Toscanini is down |
+| `Install-ModelRouting.ps1` | run once from Windows | Copies the three above to where they run and checks the SHA-256 |
 
 Edit here, commit, then install:
 
@@ -35,7 +37,8 @@ Without the script: MCP `set_model_profile` (Toscanini and vox-intelligence only
 `PUT /api/orchestrator/model-routing/profile` with `{"profile": "anthropic"}`.
 
 One case, one profile: MCP `set_model_chain`, or
-`PUT /api/orchestrator/model-routing/cases/<key>` with `{"profile", "chain"}`.
+`PUT /api/orchestrator/model-routing/cases/<key>` with `{"profile", "chain"}`. For a `jaci/*` case, run
+`Set-ModelProfile.ps1 -JaciOnly` afterwards.
 
 ## Restoring
 
@@ -44,6 +47,7 @@ One case, one profile: MCP `set_model_chain`, or
   falls back to the seed in `priv/`.
 - Claudinho: every write keeps `~/.openclaw/openclaw.json.bak-<timestamp>-profile-<name>`.
   `cp <backup> ~/.openclaw/openclaw.json && systemctl --user restart openclaw-gateway`.
+- Jaci: same backup name in her `~/.openclaw`; copying it back is enough, no restart.
 - When Toscanini is unreachable, vox-intelligence keeps the last table it saw, or the
   constants in each preset (they mirror `third-party`), and `model-profile.sh` refuses
   `sync` and points to its built-in profiles.

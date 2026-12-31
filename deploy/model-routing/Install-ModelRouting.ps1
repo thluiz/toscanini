@@ -8,6 +8,7 @@
   byte, to:
     - C:\scripts\Set-ModelProfile.ps1                       (Windows)
     - ClaudinhoSandbox ~/.openclaw/scripts/model-profile.sh (user sandbox)
+    - Jaci ~/.openclaw/scripts/jaci-model-profile.sh        (user jaci)
   and checks the SHA-256 of each installed copy against the repo.
 
   Files go through base64, so there is no CRLF and no pwsh -> wsl -> bash quoting.
@@ -44,3 +45,9 @@ $b64 = Get-RepoFile "model-profile.sh"
 $want = Get-Sha ([Convert]::FromBase64String($b64))
 $got = (wsl -d ClaudinhoSandbox -u sandbox -- bash -c "mkdir -p ~/.openclaw/scripts && echo $b64 | base64 -d > ~/.openclaw/scripts/model-profile.sh && chmod +x ~/.openclaw/scripts/model-profile.sh && sha256sum ~/.openclaw/scripts/model-profile.sh | cut -d' ' -f1") -join ""
 Write-Output ("ClaudinhoSandbox ~/.openclaw/scripts/model-profile.sh " + ($(if ($got -eq $want) { "ok" } else { "HASH MISMATCH" })))
+
+# Jaci: jaci-model-profile.sh
+$b64 = Get-RepoFile "jaci-model-profile.sh"
+$want = Get-Sha ([Convert]::FromBase64String($b64))
+$got = (wsl -d Jaci -u jaci -- bash -c "mkdir -p ~/.openclaw/scripts && echo $b64 | base64 -d > ~/.openclaw/scripts/jaci-model-profile.sh && chmod +x ~/.openclaw/scripts/jaci-model-profile.sh && sha256sum ~/.openclaw/scripts/jaci-model-profile.sh | cut -d' ' -f1") -join ""
+Write-Output ("Jaci ~/.openclaw/scripts/jaci-model-profile.sh        " + ($(if ($got -eq $want) { "ok" } else { "HASH MISMATCH" })))

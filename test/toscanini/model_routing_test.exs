@@ -38,7 +38,7 @@ defmodule Toscanini.ModelRoutingTest do
     end
 
     test "perfil third-party não tem Anthropic fora dos casos que a mantêm de propósito" do
-      kept = ["claudinho/image", "podcast/episode-verify", "scholion/webclip-summary"]
+      kept = ["claudinho/image", "jaci/image", "podcast/episode-verify", "scholion/webclip-summary"]
 
       for {key, chain} <- ModelRouting.resolved()["chains"], key not in kept do
         refute Enum.any?(chain, &String.contains?(&1, "anthropic/")), "#{key}: #{inspect(chain)}"
@@ -60,8 +60,18 @@ defmodule Toscanini.ModelRoutingTest do
       assert hd(chains["claudinho/agent"]) == "openrouter/anthropic/claude-sonnet-5.5"
       assert hd(chains["toscanini/annotate"]) == "openrouter/anthropic/claude-sonnet-5.5"
       assert hd(chains["scholion/quote-note"]) == "openrouter/anthropic/claude-opus-5.5"
-      # o resumo de episódio começa pelo DeepSeek nos dois perfis
-      assert hd(chains["podcast/episode"]) == "openrouter/deepseek/deepseek-v4-pro"
+      assert hd(chains["podcast/episode"]) == "openrouter/anthropic/claude-sonnet-5.5"
+      assert hd(chains["jaci/agent"]) == "openrouter/anthropic/claude-sonnet-5.5"
+    end
+
+    test "quem verifica o resumo de episódio é de família diferente de quem o escreve" do
+      cases = ModelRouting.read()["cases"]
+      family = fn model -> model |> String.split("/") |> Enum.at(1) end
+
+      for profile <- ["anthropic", "third-party"] do
+        writer = family.(hd(cases["podcast/episode"][profile]))
+        refute writer in Enum.map(cases["podcast/episode-verify"][profile], family), profile
+      end
     end
   end
 
